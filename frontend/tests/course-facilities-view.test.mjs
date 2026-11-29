@@ -33,22 +33,43 @@ test('음수대 빈 결과는 0곳과 범위 안내를 표시한다', () => {
   assert.doesNotMatch(html, /음수대 1|course-spot-card/);
 });
 
-test('선택한 OSM 음식점·카페의 지도 출처와 위치를 표시한다', () => {
+test('선택한 OSM 음식점에 카카오 주소와 이동 상세를 표시한다', () => {
   const place = {
     id: 'osm-poi-101', courseId: 'db-7', kind: 'cafe', name: '능선 카페',
     coordinate: [126.9846, 37.6599],
   };
-  const html = render({ category: 'food', spots: [place], selectedId: place.id });
+  const html = render({ category: 'food', spots: [place], selectedId: place.id, foodDetail: { status: 'success', detail: {
+    available: true, matched: true, roadAddress: '서울 은평구 대서문길 10', address: '서울 은평구 진관동 1',
+    category: '음식점 > 한식', phone: '02-123-4567', kakaoMapUrl: 'https://place.map.kakao.com/10',
+    walking: { durationSeconds: 780, distanceMeters: 950, kakaoMapUrl: 'https://map.kakao.com/walk' },
+    publicTransit: { durationSeconds: 1260, distanceMeters: 2300, transfers: 1, fareWon: 1500 },
+  } } });
   assert.match(html, /음식점/);
   assert.match(html, /data-category="food"/);
   assert.match(html, /aria-label="능선 카페 상세 정보"/);
   assert.match(html, /카페/);
   assert.match(html, /능선 카페/);
-  assert.match(html, /OpenStreetMap/);
-  assert.match(html, /126\.9846, 37\.6599/);
+  assert.doesNotMatch(html, /출처|OpenStreetMap/);
+  assert.match(html, /서울 은평구 대서문길 10/);
+  assert.match(html, /02-123-4567/);
+  assert.match(html, /도보 13분 · 950m/);
+  assert.match(html, /대중교통 21분 · 환승 1회 · 1,500원/);
+  assert.match(html, /카카오맵에서 보기/);
+  assert.doesNotMatch(html, /126\.9846, 37\.6599/);
   assert.doesNotMatch(html, /course-spot-card/);
   assert.doesNotMatch(html, /지도에 표시된 음식점이나 카페 아이콘/);
-  assert.doesNotMatch(html, /카카오맵|전화번호|주소 정보 없음/);
+});
+
+test('카카오 상세 조회 중·실패·주소 없음은 OSM 선택을 유지하며 안내한다', () => {
+  const place = { id: 'osm-poi-101', courseId: 'db-7', kind: 'restaurant', name: '능선 식당', coordinate: [126.9846, 37.6599] };
+  assert.match(render({ category: 'food', spots: [place], selectedId: place.id, foodDetail: { status: 'loading' } }), /상세 정보를 불러오는 중/);
+  assert.match(render({ category: 'food', spots: [place], selectedId: place.id, foodDetail: { status: 'error', message: '조회 실패' } }), /조회 실패/);
+  const html = render({ category: 'food', spots: [place], selectedId: place.id, foodDetail: { status: 'success', detail: {
+    available: false, matched: false, roadAddress: null, address: null, category: null, phone: null,
+    kakaoMapUrl: 'https://map.kakao.com/link/map/37.6599,126.9846', walking: null, publicTransit: null,
+  } } });
+  assert.match(html, /126\.9846, 37\.6599/);
+  assert.match(html, /이동 정보를 확인하지 못했어요/);
 });
 
 test('사진 스팟은 조회 상태와 실제 이름·사진 수를 표시한다', () => {
