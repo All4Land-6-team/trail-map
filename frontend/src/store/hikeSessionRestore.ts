@@ -4,6 +4,7 @@ import { readHashParams } from "../hooks/useHashRoute";
 import { pendingHikeActions } from "./hikeOfflineSync";
 import { findScheduleById, whenScheduleModeReady } from "./hikeScheduleStore";
 import { clearHikeSnapshot, loadHikeSnapshot, type HikeSessionSnapshot } from "./hikeSessionSnapshot";
+import { isPastHikeDay } from "./hikeDayEnd";
 import { fromRecord, getHikeSession, restoreHikeSession } from "./hikeSessionStore";
 
 // 새로고침·재접속 후 서버의 진행 중 기록으로 등산 상태를 다시 만든다. 앱이 켜진 뒤 한 번만 시도한다.
@@ -37,7 +38,10 @@ const listeners = new Set<() => void>();
 async function restore() {
   const mode = await whenScheduleModeReady();
   if (getHikeSession()) return;
-  const saved = loadHikeSnapshot();
+  const loaded = loadHikeSnapshot();
+  // 일정 날 24시가 지난 저장본은 서버가 이미 종료한 등산이라 이어 가지 않는다.
+  const saved = loaded && isPastHikeDay(loaded) ? null : loaded;
+  if (loaded && !saved) clearHikeSnapshot(loaded.hikeRecordId);
   // 일정 API에 닿지 못해 예시 데이터 모드로 켜졌으면 서버도 못 닿는 상태다 → 저장본으로 이어 간다.
   if (mode !== "api") {
     if (saved) restoreFromSnapshot(saved);

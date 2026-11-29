@@ -6,6 +6,7 @@ import { BottomNavigation, TopBar } from "../../components/layout";
 import { navigate, readHashParams } from "../../hooks/useHashRoute";
 import { useHikeSchedules, useScheduleSavedAt } from "../../store/hikeScheduleStore";
 import { useHikeSession } from "../../store/hikeSessionStore";
+import { useFinishPastHikeDay } from "../../store/hikeDayEnd";
 import { useScheduleDateStatus, useScheduleRecord } from "../../store/scheduleRecord";
 import { hikePaths, leaveMyHikes, navigateTab } from "../hikeRoutes";
 import { formatDateTitle, parseDateKey } from "../../utils/hikeFormat";
@@ -39,6 +40,8 @@ export function HikeCalendarPage() {
   const record = useScheduleRecord(schedule);
   const dateStatus = useScheduleDateStatus(schedules);
   const session = useHikeSession();
+  // 일정 날 24시가 지난 진행 중 등산은 완료로 바꿔 보여 준다.
+  useFinishPastHikeDay();
 
   return <div className="hike-page hike-calendar-page">
     <TopBar title="내 등산" showAction={false} onBack={leaveMyHikes} />
