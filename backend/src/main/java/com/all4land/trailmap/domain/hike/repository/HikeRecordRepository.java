@@ -218,4 +218,33 @@ public class HikeRecordRepository {
                 .addValue("endedAt", endedAt));
     }
 
+    /**
+     * 시작한 날(Asia/Seoul)이 지난 진행 중 기록을 모두 종료하고 종료한 건수를 돌려준다.
+     * 종료 시각은 마지막으로 받은 위치의 측정 시각(그날 24시를 넘지 않게), 위치가 없으면 시작 시각이다.
+     */
+    public int finishStartedBefore(OffsetDateTime dayStart, OffsetDateTime updatedAt) {
+        return jdbcTemplate.update("""
+                UPDATE hike_record record
+                SET hike_status = 'COMPLETED',
+                    ended_at = past.ended_at,
+                    actual_duration_seconds = EXTRACT(EPOCH FROM (past.ended_at - record.started_at))::integer,
+                    traveled_distance_meters = ST_Length(record.traveled_path::geography),
+                    updated_at = :updatedAt
+                FROM (
+                    SELECT hike_record_id,
+                           GREATEST(started_at, LEAST(
+                               COALESCE(last_position_recorded_at, started_at),
+                               ((started_at AT TIME ZONE 'Asia/Seoul')::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul'
+                           )) AS ended_at
+                    FROM hike_record
+                    WHERE deleted_at IS NULL
+                      AND hike_status IN ('IN_PROGRESS', 'DESCENDING')
+                      AND started_at < :dayStart
+                ) past
+                WHERE record.hike_record_id = past.hike_record_id
+                """, new MapSqlParameterSource()
+                .addValue("dayStart", dayStart)
+                .addValue("updatedAt", updatedAt));
+    }
+
 }
