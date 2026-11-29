@@ -6,6 +6,7 @@ import { Button } from "../../components/common/Button";
 import { NearbyAlert, Toast } from "../../components/feedback";
 import { hikeTargetIds, setHikeAlerts, useHikeSession } from "../../store/hikeSessionStore";
 import { useRestoreActiveHike } from "../../store/hikeSessionRestore";
+import { useFinishPastHikeDay } from "../../store/hikeDayEnd";
 import { activeHikeFor } from "../../utils/activeHike";
 import { HikeEndConfirm, HikeProgressPanel, HikeRouteMap, HikeShareSheet, HikeSunsetNotice, SpotFilterChips, SunArc, type SpotFilter } from "../../components/hike";
 import { BottomNavigation, TopBar } from "../../components/layout";
@@ -18,10 +19,14 @@ import { useHikeFacilities, useNearbyFacility } from "./useHikeFacilities";
 import "../hikePages.css";
 import "./HikeActivePage.css";
 
+// 일정 날 24시가 지나 끝난 등산은 완료 화면으로 보낸다.
+const showComplete = () => navigate(hikePaths.complete);
+
 /** HIKE-05 등산 중 (`#hikes/active?alerts=on|off`). 알림 기본값은 HIKE-04 알림 수신 확인에서 고른 값이다. */
 export function HikeActivePage() {
   const session = useHikeSession();
   const restoring = useRestoreActiveHike();
+  useFinishPastHikeDay(showComplete);
   const course = session ? findCourse(session.schedule.courseId) : undefined;
   const hike = useMemo(() => activeHikeFor(course, session?.schedule, session?.coursePath, session?.phase === "downhill"),
     [course, session?.schedule, session?.coursePath, session?.phase]);
