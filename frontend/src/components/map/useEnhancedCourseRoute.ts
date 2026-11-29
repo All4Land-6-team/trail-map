@@ -16,6 +16,7 @@ export function useEnhancedCourseRoute(map: MapLibreMap | null, enabled: boolean
   const metrics = useMemo(() => buildRouteMetrics(selected?.routeCoordinates ?? []), [selected]);
   const activeSlot = useRef(0);
   const initializedMap = useRef<MapLibreMap | null>(null);
+  const fittedCourseId = useRef<string | null>(null);
   const userMoved = useRef(false);
   const fitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fitGeneration = useRef(0);
@@ -23,15 +24,19 @@ export function useEnhancedCourseRoute(map: MapLibreMap | null, enabled: boolean
   const input = useRef({ metrics, dimension, bottomInset });
   useEffect(() => { input.current = { metrics, dimension, bottomInset }; }, [metrics, dimension, bottomInset]);
 
-  const fitWhole = useCallback((force = true) => {
+  const fitWhole = useCallback((force = true, fromCourseChange = false) => {
     if (!map || !enabled) return;
     const state = input.current;
     if (!state.metrics.valid || (!force && userMoved.current)) return;
     if (force) userMoved.current = false;
-    const generation = ++fitGeneration.current;
-    if (fitTimer.current) clearTimeout(fitTimer.current);
     const padding = measureMapPadding(map, state.bottomInset);
     const container = map.getContainer();
+    const fits = () => pointsFitSafeArea(state.metrics.coordinates.map(point => map.project([point[0], point[1]])),
+      container.clientWidth, container.clientHeight, padding);
+    const pitch = state.dimension === '3D' ? 45 : 0;
+    if (!shouldFitCourse(force, fits(), Math.abs(map.getPitch() - pitch) < 1)) return;
+    const generation = ++fitGeneration.current;
+    if (fitTimer.current) clearTimeout(fitTimer.current);
     // MapLibre 6 adds persistent transform padding to fitBounds padding. Our camera
     // uses per-operation padding/offset only, and clears any padding left by a prior owner.
     const existingPadding = map.getPadding();
@@ -39,15 +44,10 @@ export function useEnhancedCourseRoute(map: MapLibreMap | null, enabled: boolean
       const visibleCenter = map.unproject([container.clientWidth / 2, container.clientHeight / 2]);
       map.jumpTo({ center: visibleCenter, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     }
-    const fits = () => pointsFitSafeArea(state.metrics.coordinates.map(point => map.project([point[0], point[1]])),
-      container.clientWidth, container.clientHeight, padding);
-    const pitch = state.dimension === '3D' ? 45 : 0;
-    if (!shouldFitCourse(force, fits(), Math.abs(map.getPitch() - pitch) < 1)) return;
     const bounds = new LngLatBounds();
     state.metrics.coordinates.forEach(point => bounds.extend([point[0], point[1]]));
-    const duration = reducedRouteMotion() ? 0 : state.dimension === '3D' ? 700 : 600;
-    map.stop();
-    map.fitBounds(bounds, { padding, maxZoom: 15, pitch, bearing: map.getBearing(), duration });
+    const reduced = reducedRouteMotion();
+    const duration = reduced ? 0 : state.dimension === '3D' ? 700 : 600;
     // Bounds alone do not prove a pitched terrain route is inside the visible rectangle.
     // Recheck projected coordinates after settling and make at most two small corrections.
     let attempts = 0;
@@ -55,10 +55,20 @@ export function useEnhancedCourseRoute(map: MapLibreMap | null, enabled: boolean
       if (generation !== fitGeneration.current || userMoved.current || fits() || attempts >= 2) return;
       attempts += 1;
       map.easeTo({ zoom: map.getZoom() - .35, pitch: state.dimension === '3D' ? Math.max(30, map.getPitch() - 5) : 0,
-        duration: reducedRouteMotion() ? 0 : 240 });
+        duration: reduced ? 0 : 240 });
       fitTimer.current = setTimeout(check, 280);
     };
-    fitTimer.current = setTimeout(check, duration + 100);
+    const fit = () => {
+      if (generation !== fitGeneration.current || userMoved.current) return;
+      map.stop();
+      map.fitBounds(bounds, { padding, maxZoom: 15, pitch, bearing: map.getBearing(), duration });
+      fitTimer.current = setTimeout(check, duration + 100);
+    };
+    if (fromCourseChange && !reduced) {
+      map.stop();
+      map.easeTo({ zoom: Math.max(map.getMinZoom(), map.getZoom() - .45), duration: 160 });
+      fitTimer.current = setTimeout(fit, 160);
+    } else fit();
   }, [map, enabled]);
 
   useEffect(() => {
@@ -85,9 +95,14 @@ export function useEnhancedCourseRoute(map: MapLibreMap | null, enabled: boolean
   useEffect(() => {
     if (!map || !enabled) return;
     userMoved.current = false;
+    let fitted = false;
     const fit = () => {
-      fitWhole(initializedMap.current !== map);
+      if (fitted) return;
+      fitted = true;
+      const courseChanged = fittedCourseId.current !== (selected?.id ?? null);
+      fitWhole(initializedMap.current !== map || courseChanged, initializedMap.current === map && courseChanged);
       initializedMap.current = map;
+      if (metrics.valid) fittedCourseId.current = selected?.id ?? null;
     };
     map.on('load', fit);
     const timer = setTimeout(fit, 40);

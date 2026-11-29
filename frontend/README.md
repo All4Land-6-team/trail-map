@@ -413,7 +413,10 @@ Node.js 24에서 `npm run test:course-photo-spots`, `npm run test:course-detail`
 | --- | --- | --- |
 | `VITE_API_BASE_URL` | 백엔드 API 주소 | `http://localhost:8080` |
 | `VITE_MAP_STYLE_URL` | 배경지도 스타일 주소 (MapLibre 스타일 JSON) | OpenFreeMap Liberty |
+| `VITE_MAPTILER_KEY` | MapTiler 위성 지도 키. `frontend/.env.local`에만 저장 | 비어 있음, 위성 선택 비활성 |
 | `VITE_OFFLINE_STATIC_GEO_URLS` | 캐시할 공개·정적 등산로/시설물 API 주소 목록 (쉼표로 구분) | 비어 있음 |
+
+위성 지도를 사용하려면 [MapTiler Cloud](https://cloud.maptiler.com/)에서 API 키를 발급하고 `frontend/.env.local`에 `VITE_MAPTILER_KEY=발급한_키`를 추가한 뒤 개발 서버를 재시작합니다. 키를 설정하지 않으면 지도 레이어 메뉴의 위성 선택이 비활성화됩니다. [MapTiler 무료 요금제](https://www.maptiler.com/terms/cloud/)는 비상업적 사용과 상용 제품의 개발·테스트용이며, 실제 상용 서비스에는 해당 요금제를 사용할 수 없습니다.
 
 ## 로그인과 사용자 닉네임
 

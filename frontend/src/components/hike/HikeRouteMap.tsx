@@ -20,6 +20,7 @@ export type HikeRouteMapProps = {
   route: LngLat[];
   /** 지도 이름 (스크린 리더용) */
   label: string;
+  onMapReady?: (map: MapLibreMap | null) => void;
   /** 산 이름. 지형 데이터가 있는 산이면 3D 지형·음영을 켠다 */
   mountainName?: string;
   /** 정상 위치. 없으면 경로 끝점 */
@@ -125,7 +126,7 @@ function prefersReducedMotion() {
  * 배경지도·지형·오프라인 안내는 다른 화면과 같은 BaseMap을 쓴다.
  */
 export function HikeRouteMap({
-  route, label, mountainName, peak = route[route.length - 1], currentIndex, position, traveledPath = NO_PATH, alwaysShowTraveledPath = false, traveledKm,
+  route, label, onMapReady, mountainName, peak = route[route.length - 1], currentIndex, position, traveledPath = NO_PATH, alwaysShowTraveledPath = false, traveledKm,
   progressMeters, stage = "ascent", spots = NO_SPOTS, filter = "all", dimension = "2D", recenterKey = 0,
   padding = DEFAULT_PADDING, navigation = false, interactive = true, endpointLabels = false,
 }: HikeRouteMapProps) {
@@ -207,6 +208,7 @@ export function HikeRouteMap({
   // GPS 경로는 위치가 바뀔 때마다 갱신되므로 BaseMap 경로와 따로 두고 데이터만 바꾼다.
   const handleMapReady = useCallback((next: MapLibreMap | null) => {
     setMap(next);
+    onMapReady?.(next);
     if (!next) return;
     next.once("load", () => {
       if (!next.getSource(NAV_AHEAD_SOURCE_ID)) {
@@ -238,7 +240,7 @@ export function HikeRouteMap({
       // 내비 경로를 그릴 레이어가 생겼으니 효과를 다시 돌린다.
       setLayersReady(true);
     });
-  }, [fitRoute]);
+  }, [fitRoute, onMapReady]);
 
   // 지나온 GPS 경로는 모서리 깎기만 한다. 이 방식은 앞부분 모양이 새 위치에 따라 바뀌지 않는다.
   const smoothTraveledPath = useMemo(() => chaikinSmooth(traveledPath), [traveledPath]);

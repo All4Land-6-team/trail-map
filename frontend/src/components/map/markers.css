@@ -45,6 +45,40 @@
 .af-spot-marker:disabled,
 .af-mountain-marker:disabled { opacity: .5; cursor: not-allowed; }
 
+.af-map-tool-stack {
+  --map-tool-size: 38px;
+  --map-tool-gap: 8px;
+  position: absolute;
+  z-index: 5;
+  top: calc(128px + env(safe-area-inset-top));
+  right: 17px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--map-tool-gap);
+}
+.af-map-tool-stack .af-map-action {
+  width: var(--map-tool-size);
+  height: var(--map-tool-size);
+  border: 0;
+  border-radius: 13px;
+  color: var(--af-green-dark);
+  background: #fff;
+  box-shadow: 0 3px 5px rgb(23 71 54 / 10%);
+}
+.af-map-tool-stack .af-map-action--dimension,
+.af-map-tool-stack .af-map-action--dimension[data-dimension-mode="2D"] {
+  color: var(--af-green-dark);
+  background: #fff;
+  font-size: 14px;
+}
+.af-map-tool-stack .af-map-action--dimension[data-dimension-mode="2D"] {
+  color: #fff;
+  background: var(--af-green);
+}
+@media (max-height: 720px) {
+  .af-map-tool-stack { top: calc(122px + env(safe-area-inset-top)); }
+}
+
 .af-spot-marker {
   width: 30px;
   height: 30px;

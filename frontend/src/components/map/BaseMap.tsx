@@ -26,6 +26,7 @@ import {
 import type { MapDimension } from './MapAction'
 import { applyTerrainMode, installTerrainLayers, isTerrainSourceError, removeTerrainLayers, type TerrainStatus } from './terrain'
 import { registerTerrainTileFallbackProtocol, transformTerrainTileRequest } from './terrainTileFallback'
+import { SATELLITE_SOURCE } from './mapSatellite'
 
 // MapLibre 6은 워커 파일이 분리되어 있어 Vite가 번들한 주소를 직접 지정한다
 setWorkerUrl(workerUrl)
@@ -197,6 +198,7 @@ function BaseMap({
       setMapLoadVersion((version) => version + 1)
     }
     const handleError = (event: unknown) => {
+      if (typeof event === 'object' && event !== null && 'sourceId' in event && event.sourceId === SATELLITE_SOURCE) return
       if (import.meta.env.DEV) {
         const error = event as { error?: { message?: string }; sourceId?: string };
         console.error('MapLibre 지도 오류', error.error?.message ?? '원인 미확인', error.sourceId ?? '');

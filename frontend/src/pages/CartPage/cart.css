@@ -44,10 +44,9 @@
   height: 72px;
 }
 
-.cart-map-screen { background: #eef5eb; }
+.cart-map-screen { --map-visible-bottom: calc(72px + var(--cart-sheet-height, 0px) - var(--cart-sheet-offset, 0px)); background: #eef5eb; }
 .cart-course-map { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cart-course-map .base-map { height: 100%; }
-.cart-course-map .maplibregl-control-container { display: none; }
 .cart-map-topbar {
   position: absolute;
   z-index: 5;
@@ -55,29 +54,21 @@
   left: 16px;
   width: calc(100% - 32px);
 }
-.cart-map-actions {
-  position: absolute;
-  z-index: 5;
-  top: 89px;
-  right: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
+.cart-map-actions { z-index: 5; }
 .cart-map-actions .af-map-action {
-  width: 36px;
-  height: 36px;
+  width: var(--map-tool-size);
+  height: var(--map-tool-size);
   border: 0;
   border-radius: 12px;
   color: var(--af-green-dark);
   background: #fff;
   box-shadow: 0 3px 5px rgba(23, 71, 54, .1);
 }
-.cart-map-actions .af-map-action--dimension,
-.cart-map-actions .af-map-action--dimension[data-dimension-mode="2D"] {
+.cart-map-actions .af-map-action--dimension {
   color: var(--af-green-dark);
   background: #fff;
 }
+.cart-map-actions .af-map-action--dimension[data-dimension-mode="2D"] { color:#fff; background:var(--af-green); }
 
 .cart-selection-sheet,
 .cart-compare-sheet {
@@ -127,7 +118,8 @@
 .cart-compare-screen, .cart-selection-screen { min-height: 0; --cart-nav-height: calc(72px + env(safe-area-inset-bottom)); --map-sheet-nav-height: var(--cart-nav-height); --map-sheet-side-padding: 18px; }
 :is(.cart-compare-screen, .cart-selection-screen) .cart-bottom-nav { height: var(--cart-nav-height); padding-bottom: env(safe-area-inset-bottom); }
 :is(.cart-compare-screen, .cart-selection-screen) .cart-map-topbar { top: calc(16px + env(safe-area-inset-top)); }
-:is(.cart-compare-screen, .cart-selection-screen) .cart-map-actions { top: calc(89px + env(safe-area-inset-top)); }
+:is(.cart-compare-screen, .cart-selection-screen) .cart-map-actions { top: calc(128px + env(safe-area-inset-top)); right: 17px; }
+@media (max-height: 720px) { :is(.cart-compare-screen, .cart-selection-screen) .cart-map-actions { top: calc(122px + env(safe-area-inset-top)); } }
 :is(.cart-compare-screen, .cart-selection-screen) .snapping-map-sheet {
   bottom: var(--cart-nav-height);
   overflow: hidden;

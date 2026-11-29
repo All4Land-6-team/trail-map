@@ -1,11 +1,12 @@
 import { useState } from "react";
+import type { MapLibreMap } from "maplibre-gl";
 import { toDateKey } from "../../api/hikeMock";
 import { hikeStartErrorMessage, startOrResumeHikeRecord } from "../../api/hikeRecordApi";
 import { Button } from "../../components/common/Button";
 import { Toast } from "../../components/feedback";
 import { HikeAlertConfirm, HikeFloatingControls, HikeRouteMap, LocationPermissionSheet, SpotFilterChips, SunArc, type SpotFilter } from "../../components/hike";
 import { BottomNavigation, TopBar } from "../../components/layout";
-import { MapAction, MapCompassAction } from "../../components/map";
+import { MapAction, MapCompassAction, MapLayerAction } from "../../components/map";
 import { navigate } from "../../hooks/useHashRoute";
 import { useLocationPermission } from "../../hooks/useLocationPermission";
 import { useToastMessage } from "../../hooks/useToastMessage";
@@ -28,6 +29,7 @@ export function HikeTodayPage() {
   const [filter, setFilter] = useState<SpotFilter>("all");
   const [dimension, setDimension] = useState<"2D" | "3D">("2D");
   const [recenterKey, setRecenterKey] = useState(0);
+  const [map, setMap] = useState<MapLibreMap | null>(null);
   const [askingAlerts, setAskingAlerts] = useState(false);
   const location = useLocationPermission();
   const toast = useToastMessage();
@@ -87,6 +89,7 @@ export function HikeTodayPage() {
       {schedule && course ? <>
         <div className="hike-map-page__map">
           {course.route.length ? <HikeRouteMap route={course.route} mountainName={course.mountainName} spots={course.spots} filter={filter} dimension={dimension}
+            onMapReady={setMap}
             recenterKey={recenterKey} padding={{ top: 150, bottom: 260, left: 38, right: 70 }}
             label={`${course.mountainName} ${course.courseName} 오늘 코스 지도`} />
             : <p className="hike-map-page__route-status" role="status">
@@ -96,6 +99,7 @@ export function HikeTodayPage() {
             <SpotFilterChips value={filter} onChange={setFilter} />
           </div>
           <div className="hike-map-page__tools">
+            <MapLayerAction map={map} />
             <MapAction iconName="3D" dimensionMode={dimension} onDimensionModeChange={setDimension}
               aria-label={dimension === "3D" ? "2D 지도로 전환" : "3D 지도로 전환"} />
             <MapAction aria-label="코스 전체 보기" onClick={() => setRecenterKey(key => key + 1)} />

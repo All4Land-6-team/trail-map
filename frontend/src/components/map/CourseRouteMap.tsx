@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { LngLatBounds, type FilterSpecification, type GeoJSONSource, type GeoJSONSourceSpecification, type MapLayerMouseEvent, type MapLibreMap } from "maplibre-gl";
 import BaseMap from "./BaseMap";
 import { MapAction, type MapDimension } from "./MapAction";
+import { MapRecenterCompassAction } from "./MapRecenterCompassAction";
 import { MapCompassAction } from "./MapCompassAction";
+import { MapLayerAction } from "./MapLayerAction";
 import { supportsTerrain, type TerrainStatus } from "./terrain";
 import type { Course } from "../../types/course";
 import type { CourseProfileSample, CourseSpot } from "../../types/courseDetail";
@@ -11,6 +13,7 @@ import { useEnhancedCourseRoute, reducedRouteMotion } from "./useEnhancedCourseR
 import { useCourseRoutePreview } from "./useCourseRoutePreview";
 import { recoverRouteTerrain, spotFocusZoom } from "./routeMapCamera";
 import { isFoodSpot } from "../../utils/courseProfile.ts";
+import { checkLocation } from "../../hooks/useLocationPermission";
 import { fetchOsmFoodPois, foodPoiLayerIds, foodPoiSources, nearestOsmFoodPois, toOsmFoodPoi, type OsmFoodPoi } from "./osmFoodPoi";
 import "./course-route-map.css";
 
@@ -18,6 +21,7 @@ const summitAsset = new URL("../../assets/icons/course-summit.svg", import.meta.
 const detailPeakAsset = new URL("../../assets/icons/detail-peak.svg", import.meta.url).href;
 const detailSummitAsset = new URL("../../assets/icons/detail-summit.svg", import.meta.url).href;
 const profilePositionAsset = new URL("../../assets/icons/profile-position.svg", import.meta.url).href;
+const courseOverviewAsset = new URL("../../assets/icons/course-overview.svg", import.meta.url).href;
 const SOURCE = "discovery-course-routes";
 const ROUTE_LAYER = "discovery-course-lines";
 const ACTIVE_OUTLINE = "discovery-active-outline";
@@ -39,6 +43,7 @@ export type CourseRouteMapProps = {
   summitLabel?: string;
   dataLabel?: string | null;
   spots?: readonly CourseSpot[];
+  spotVisibility?: boolean;
   selectedSpotId?: string;
   focusSpotId?: string;
   showSpotLabels?: boolean;
@@ -50,7 +55,7 @@ export type CourseRouteMapProps = {
 };
 
 export function CourseRouteMap({ courses, selected, enhanced = false, onPreviewStart, onPreviewEnd, mountainId, center, mapBottomInset = 0, onSelect, onNotify, variant = "list", profileSample,
-  summitCoordinate, summitLabel = "정상", dataLabel, spots, selectedSpotId, focusSpotId, showSpotLabels = false, extraMapAction, onSpotSelect,
+  summitCoordinate, summitLabel = "정상", dataLabel, spots, spotVisibility, selectedSpotId, focusSpotId, showSpotLabels = false, extraMapAction, onSpotSelect,
   osmFoodEnabled = false, onOsmFoodSelect, selectedOsmFood }: CourseRouteMapProps) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [readyInput, setReadyInput] = useState<{ map: MapLibreMap; courses: readonly Course[] } | null>(null);
@@ -62,8 +67,6 @@ export function CourseRouteMap({ courses, selected, enhanced = false, onPreviewS
   const [spotPoints, setSpotPoints] = useState<readonly { spot: CourseSpot; x: number; y: number }[]>([]);
   const [osmFoodPois, setOsmFoodPois] = useState<readonly OsmFoodPoi[]>([]);
   const [osmFoodMarkerPoints, setOsmFoodMarkerPoints] = useState<readonly { poi: OsmFoodPoi; x: number; y: number }[]>([]);
-  const [locating, setLocating] = useState(false);
-  const alive = useRef(true);
   const terrainEnabled = supportsTerrain(mountainId ?? selected?.mountainId ?? courses[0]?.mountainId);
   const onReady = useCallback((instance: MapLibreMap | null) => setMap(instance), []);
   const enhancedRoute = useEnhancedCourseRoute(map, enhanced, selected, dimension, mapBottomInset);
@@ -76,7 +79,6 @@ export function CourseRouteMap({ courses, selected, enhanced = false, onPreviewS
       recoverRouteTerrain(map, () => finishPreview(false), setDimension, reducedRouteMotion());
     }
   }, [map, enhanced, terrainStatus, finishPreview]);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   useEffect(() => {
     if (!map) return;
@@ -120,7 +122,7 @@ export function CourseRouteMap({ courses, selected, enhanced = false, onPreviewS
         const bounds = new LngLatBounds();
         selected.routeCoordinates.forEach(point => bounds.extend(point));
         spots?.forEach(spot => bounds.extend(spot.coordinate));
-        map.fitBounds(bounds, { padding, maxZoom: 15, duration: 0 });
+        map.fitBounds(bounds, { padding, maxZoom: 15, bearing: map.getBearing(), duration: 0 });
       } else { map.jumpTo({ center, zoom: 12 }); }
     }
     map.on("load", updateRoutes);
@@ -240,20 +242,29 @@ export function CourseRouteMap({ courses, selected, enhanced = false, onPreviewS
     if (!terrainEnabled && !enhanced) map?.easeTo({ pitch: dimension === "3D" ? 50 : 0, duration: 350 });
   }, [map, dimension, terrainEnabled, enhanced]);
 
-  function locate() {
+  async function recenter() {
     preview.pause();
-    if (enhanced) enhancedRoute.interruptCamera();
-    if (!navigator.geolocation) { onNotify("현재 위치를 지원하지 않는 환경이에요."); return; }
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(position => {
-      if (!alive.current) return;
-      setLocating(false);
-      map?.flyTo({ center: [position.coords.longitude, position.coords.latitude], zoom: 14, duration: 500 });
-    }, error => {
-      if (!alive.current) return;
-      setLocating(false);
-      onNotify(error.code === 1 ? "위치 권한을 허용하면 현재 위치로 이동할 수 있어요." : "현재 위치를 확인하지 못했어요. 다시 시도해 주세요.");
-    }, { timeout: 10000, maximumAge: 60000 });
+    if (!map) return false;
+    if (variant === "list") {
+      const result = await checkLocation();
+      if (result.status !== "granted") {
+        onNotify(result.status === "denied" || result.status === "blocked"
+          ? "위치 권한을 허용하면 현재 위치로 이동할 수 있어요."
+          : "현재 위치를 확인하지 못했어요. 다시 시도해 주세요.");
+        return false;
+      }
+      map.flyTo({ center: [result.position.coords.longitude, result.position.coords.latitude], zoom: 14, duration: 500 });
+      return true;
+    }
+    if (enhanced && enhancedRoute.metrics.valid) { enhancedRoute.fitWhole(); return; }
+    if (selected?.routeCoordinates.length) {
+      const bounds = new LngLatBounds();
+      selected.routeCoordinates.forEach(point => bounds.extend(point));
+      spots?.forEach(spot => bounds.extend(spot.coordinate));
+      const inset = Math.min(mapBottomInset, Math.max(0, map.getContainer().clientHeight - 1));
+      const visibleHeight = Math.max(1, map.getContainer().clientHeight - inset);
+      map.fitBounds(bounds, { padding: { top: Math.min(110, visibleHeight * .35), bottom: inset + Math.min(36, visibleHeight * .15), left: 35, right: 82 }, maxZoom: 15, bearing: map.getBearing(), duration: 500 });
+    } else map.easeTo({ center, zoom: 12, duration: 500 });
   }
 
   const visibleSpotPoints = spotPoints.filter(({ spot }) => spot.courseId === selected?.id);
@@ -269,6 +280,8 @@ export function CourseRouteMap({ courses, selected, enhanced = false, onPreviewS
   };
 
   return <div className={`course-map course-map--${variant}`} data-selected-course={selected?.id ?? ""} data-map-mode={dimension} data-route-ready={routesReady}
+    data-spots-visible={spotVisibility === undefined ? undefined : spotVisibility}
+    style={{ "--course-map-bottom-inset": `${mapBottomInset}px` } as CSSProperties}
     data-route-count={courses.length} data-route-coordinate-count={courses.reduce((total, course) => total + course.routeCoordinates.length, 0)}
     aria-label={selected ? `지도 경로: ${selected.name}` : "코스 지도"}>
     <BaseMap className="course-map__base" showNavigationControl={false} onMapReady={onReady}
@@ -295,18 +308,21 @@ export function CourseRouteMap({ courses, selected, enhanced = false, onPreviewS
         label={selectedFood ? poi.name : undefined}
         onClick={event => { event.stopPropagation(); onOsmFoodSelect?.(poi); }} />;
     })}
-    <div className="course-map__actions">
+    <div className="course-map__actions af-map-tool-stack">
+      <MapLayerAction map={map} />
       <MapAction dimensionMode={dimension === "2D" ? "3D" : "2D"} aria-label={`${dimension === "2D" ? "3D" : "2D"} 지도 보기`}
         aria-busy={terrainEnabled && terrainStatus === "loading"}
         disabled={!map || (terrainEnabled && terrainStatus !== "ready")}
         onDimensionModeChange={() => setDimension(current => current === "2D" ? "3D" : "2D")} />
-      <MapAction iconName="Locate" disabled={!map || locating} aria-busy={locating}
-        aria-label={locating ? "현재 위치 확인 중" : "현재 위치"} onClick={locate} />
-      {enhanced && <MapAction className="course-map__overview" aria-label="전체 코스" icon={<span>전체 코스</span>}
+      {enhanced && <MapAction className="course-map__overview" aria-label="전체 코스" icon={<img src={courseOverviewAsset} alt="" />}
         disabled={!map || !enhancedRoute.metrics.valid}
         onClick={() => { preview.finish(false); enhancedRoute.fitWhole(); }} />}
       {extraMapAction}
+    </div>
+    <div className="course-map__location af-map-tool-stack">
       <MapCompassAction />
+      <MapRecenterCompassAction key={selected?.id ?? "no-course"} map={map} onRecenter={recenter}
+        recenterLabel={variant === "list" ? "현재 위치로 이동" : undefined} />
     </div>
     {enhanced && dimension === "3D" && <div className="course-map__preview" data-preview-state={preview.state}>
       {preview.state === "idle" ? <button type="button" disabled={!preview.available} onClick={preview.play}>코스 미리보기</button>

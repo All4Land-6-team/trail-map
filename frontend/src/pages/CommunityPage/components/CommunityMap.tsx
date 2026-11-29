@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { createPortal } from 'react-dom'
 import { Marker, MercatorCoordinate, type CameraOptions, type LngLatBoundsLike, type MapLibreMap } from 'maplibre-gl'
 import BaseMap, { type MapRoute } from '../../../components/map/BaseMap'
-import { CurrentLocationMarker, MapAction, MountainMarker, SpotMarker, supportsTerrain, type MapDimension, type TerrainStatus } from '../../../components/map'
+import { CurrentLocationMarker, MapAction, MapCompassAction, MapLayerAction, MapRecenterCompassAction, MountainMarker, SpotMarker, supportsTerrain, type MapDimension, type TerrainStatus } from '../../../components/map'
 import mountainFlag from '../../../assets/icons/mountain-flag.svg'
 import { Icon } from '../../../components/common/Icon'
 import type { CommunitySpotTargetType, Coordinate, SpotType } from '../../../types/community'
@@ -86,6 +86,22 @@ function groupNearbyMarkers(markers: readonly ProjectedMarker[], distance: numbe
     .map(group => group.map(point => point.value))
 }
 
+function layoutMountainLabels(mountains: readonly ProjectedMarker[], width: number) {
+  const rows = mountains.map(({ marker, x, y }) => ({ key: markerIdentity(marker), x, y, offset: 0, left: x > width - 92 }))
+    .sort((a, b) => a.y - b.y)
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index]
+    for (let previous = 0; previous < index; previous++) {
+      const other = rows[previous]
+      const labelY = other.y + other.offset
+      if (Math.abs(row.x - other.x) < 100 && row.y + row.offset - labelY < 36) {
+        row.offset = labelY + 36 - row.y
+      }
+    }
+  }
+  return new Map(rows.map(({ key, offset, left }) => [key, { offset, left }]))
+}
+
 function visibleMapArea(map: MapLibreMap) {
   const mapRect = map.getContainer().getBoundingClientRect()
   const page = map.getContainer().closest('.community-page')
@@ -114,14 +130,33 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
   const markerExitTimers = useRef<Map<string, number>>(new Map())
   const [markerElements] = useState(() => new Map<string, HTMLDivElement>())
   const isMainMap = className?.includes('community-page__map--main') ?? false
+  const isMountainSelection = className?.includes('community-page__map--select') ?? false
   const courseDetailDimension = className?.includes('community-page__map--detail-course') ? dimension : null
   const showCourseSpotsToggle = courseDetailDimension !== null && courseSpotsOnly !== undefined
   const supportsDimensionToggle = isMainMap || courseDetailDimension !== null
+  const showMapLayers = isMainMap || (className?.includes('community-page__map--detail') ?? false)
   const wasMainMap = useRef(isMainMap)
   const mainMapViewport = useRef<{ center: Coordinate; zoom: number; bearing: number; pitch: number } | null>(null)
   const courseDetailCameras = useRef<{ key: string; width: number; height: number;
     modes: Partial<Record<MapDimension, CameraOptions>> } | null>(null)
   const terrainEnabled = supportsTerrain(mountainId ?? overviewMarker?.id)
+  useEffect(() => {
+    if (!map || !showMapLayers) return
+    const root = map.getContainer().closest<HTMLElement>('.community-map')
+    const page = root?.closest('.community-page')
+    if (!root || !page) return
+    const sheet = page.querySelector<HTMLElement>('.community-page__sheet')
+    if (!sheet) return
+    const position = () => root.style.setProperty('--community-map-bottom-inset',
+      `${Math.max(0, root.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top)}px`)
+    const resize = new ResizeObserver(position)
+    resize.observe(root)
+    resize.observe(sheet)
+    const changes = new MutationObserver(position)
+    changes.observe(sheet, { attributes: true, attributeFilter: ['style', 'class'] })
+    position()
+    return () => { resize.disconnect(); changes.disconnect(); root.style.removeProperty('--community-map-bottom-inset') }
+  }, [map, showMapLayers, className])
   const courseCameraKey = `${COURSE_CAMERA_CACHE_VERSION}:${cameraKey ?? highlightedRoute?.map(coordinate => coordinate.join(',')).join(';') ?? ''}`
   const onReady = useCallback((instance: MapLibreMap | null) => { setMap(instance); if (instance) setMapUnavailable(false) }, [])
   const markerSignature = [...markers, ...(overviewMarker ? [overviewMarker] : [])]
@@ -160,15 +195,15 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
     }
     const observer = new ResizeObserver(() => { map.resize(); update() })
     observer.observe(map.getContainer())
-    map.on('moveend', update)
+    map.on(isMountainSelection ? 'move' : 'moveend', update)
     map.on('resize', update)
     update()
     return () => {
       observer.disconnect()
-      map.off('moveend', update)
+      map.off(isMountainSelection ? 'move' : 'moveend', update)
       map.off('resize', update)
     }
-  }, [map, markerSnapshot, overviewSnapshot, isMainMap])
+  }, [map, markerSnapshot, overviewSnapshot, isMainMap, isMountainSelection])
 
   useEffect(() => {
     if (!map) return
@@ -393,6 +428,8 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
       : groupNearbyMarkers(projected, markerMode === 'cluster' ? MARKER_CLUSTER_DISTANCE : INDIVIDUAL_OVERLAP_DISTANCE, markerMode === 'cluster')
     : projected.filter(({ marker }) => marker.kind !== 'mountain' && marker.kind !== 'current-location' && marker.kind !== 'course-destination').map(item => [item])
   const mountainMarkers = projected.filter(({ marker }) => marker.kind === 'mountain')
+  const mountainLabelLayout = isMountainSelection && map
+    ? layoutMountainLabels(mountainMarkers, map.getCanvas().clientWidth) : new Map<string, { offset: number; left: boolean }>()
   const destinationMarkers = projected.filter(({ marker }) => marker.kind === 'course-destination')
   const currentLocationMarkers = projected.filter(({ marker }) => marker.kind === 'current-location')
   const displayedGroups = [...mountainMarkers.map(item => [item]), ...markerGroups, ...destinationMarkers.map(item => [item]), ...currentLocationMarkers.map(item => [item])]
@@ -422,6 +459,16 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
       ? { ...clusterChoice, key: remainingCluster.placement.key, markers: remainingCluster.placement.group.map(item => item.marker) }
       : null
   })()
+
+  const renderMountainMarker = (marker: CommunityMapMarker) => {
+    const label = mountainLabelLayout.get(markerIdentity(marker))
+    return <span className={`community-map__mountain-marker${showMountainLabel ? '' : ' community-map__mountain-marker--label-hidden'}`}
+      data-label-side={label?.left ? 'left' : undefined}
+      style={label ? { '--community-label-offset': `${label.offset}px` } as CSSProperties : undefined}>
+      {showMountainFlag && <img src={mountainFlag} alt="" aria-hidden="true" className="community-map__mountain-flag" />}
+      <MountainMarker name={marker.name} variant="point" selected={marker.selected} aria-label={`${marker.name} 선택`} onClick={() => onMarkerSelect?.(marker)} />
+    </span>
+  }
 
   useEffect(() => {
     if (!map) return
@@ -523,17 +570,28 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
       onTerrainStatusChange={setTerrainStatus} />
     {mapUnavailable && <div className="community-map__fallback" role="status"><span>지도 배경을 불러오지 못했어요. 목록이나 마커로 후기를 볼 수 있어요.</span>
       <button type="button" onClick={() => { setMapUnavailable(false); setMapRetry(current => current + 1) }}>다시 시도</button></div>}
-    {supportsDimensionToggle && <MapAction className="community-map__dimension" dimensionMode={dimension === '2D' ? '3D' : '2D'}
-      aria-label={`${dimension === '2D' ? '3D' : '2D'} 지도 보기`} aria-pressed={dimension === '3D'}
-      aria-busy={terrainEnabled && terrainStatus === 'loading'}
-      disabled={!map || mapUnavailable || (terrainEnabled && terrainStatus !== 'ready')}
-      onDimensionModeChange={() => setDimension(current => current === '2D' ? '3D' : '2D')} />}
-    <MapAction className={`community-map__spots-toggle${showCourseSpotsToggle ? ' community-map__spots-toggle--visible' : ''}`}
-      disabled={!showCourseSpotsToggle} aria-hidden={!showCourseSpotsToggle}
-      aria-pressed={courseSpotsOnly ?? false} aria-label={courseSpotsOnly ? '코스 스팟만 보기 끄기' : '코스 스팟만 보기 켜기'}
-      style={{ '--community-course-color': highlightedRouteColor ?? '#19765b' } as CSSProperties}
-      icon={<span className="community-map__spots-icon" aria-hidden="true" />}
-      onClick={() => { if (courseSpotsOnly !== undefined) onCourseSpotsOnlyChange?.(!courseSpotsOnly) }} />
+    {showMapLayers && <div className="community-map__actions af-map-tool-stack">
+      <MapLayerAction map={map} />
+      {supportsDimensionToggle && <MapAction className="community-map__dimension" dimensionMode={dimension === '2D' ? '3D' : '2D'}
+        aria-label={`${dimension === '2D' ? '3D' : '2D'} 지도 보기`} aria-pressed={dimension === '3D'}
+        aria-busy={terrainEnabled && terrainStatus === 'loading'}
+        disabled={!map || mapUnavailable || (terrainEnabled && terrainStatus !== 'ready')}
+        onDimensionModeChange={() => setDimension(current => current === '2D' ? '3D' : '2D')} />}
+      {showCourseSpotsToggle && <MapAction className="community-map__spots-toggle"
+        aria-pressed={courseSpotsOnly} aria-label={courseSpotsOnly ? '코스 스팟만 보기 끄기' : '코스 스팟만 보기 켜기'}
+        style={{ '--community-course-color': highlightedRouteColor ?? '#19765b' } as CSSProperties}
+        icon={<span className="community-map__spots-icon" aria-hidden="true" />}
+        onClick={() => onCourseSpotsOnlyChange?.(!courseSpotsOnly)} />}
+    </div>}
+    {showMapLayers && <div className="community-map__location af-map-tool-stack">
+      <MapCompassAction />
+      <MapRecenterCompassAction key={`${mountainId ?? ''}:${cameraKey ?? ''}:${focusTarget?.request ?? ''}`} map={map} onRecenter={() => {
+        if (!map) return
+        const { visibleCenter, mapHeight } = visibleMapArea(map)
+        map.easeTo({ center: focusTarget?.coordinate ?? overviewMarker?.coordinate ?? center,
+          zoom: focusTarget?.zoom ?? zoom, offset: [0, visibleCenter - mapHeight / 2], duration: 500 })
+      }} />
+    </div>}
     {markerPlacements.map(({ key: groupKey, group, element }) => {
       const choiceOpen = visibleClusterChoice?.key === groupKey
       return createPortal(<div
@@ -552,9 +610,7 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
         {marker.kind === 'current-location'
           ? <CurrentLocationMarker />
           : marker.kind === 'mountain'
-          ? <span className={`community-map__mountain-marker${showMountainLabel ? '' : ' community-map__mountain-marker--label-hidden'}`}>{showMountainFlag && <img src={mountainFlag} alt="" aria-hidden="true" className="community-map__mountain-flag" />}
-              <MountainMarker name={marker.name} variant="point" selected={marker.selected} aria-label={`${marker.name} 선택`} onClick={() => onMarkerSelect?.(marker)} />
-            </span>
+          ? renderMountainMarker(marker)
           : marker.kind === 'course-destination'
             ? <span className="community-map__course-destination" style={{ '--community-course-color': marker.color ?? '#19765b' } as CSSProperties}
                 role="img" aria-label={`${marker.name} 목적지`}><span aria-hidden="true">⚑</span></span>

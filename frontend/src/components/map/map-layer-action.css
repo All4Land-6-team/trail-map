@@ -1,0 +1,13 @@
+.af-map-layer-control { position: relative; width: var(--map-tool-size, 38px); height: var(--map-tool-size, 38px); }
+.af-map-layer-control > .af-map-action { width: 100%; height: 100%; }
+.af-map-layer-control > .af-map-action[aria-pressed="true"] { color: #fff; background: var(--af-green); }
+.af-map-layer-icon { display: block; width: 24px; height: 24px; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.af-map-layer-menu { position: absolute; z-index: 10; top: 50%; right: calc(100% + 8px); display: flex; gap: 3px; padding: 4px; border: 1px solid var(--af-line); border-radius: 13px; background: #fff; box-shadow: 0 8px 22px rgb(23 71 54 / 18%); opacity: 0; visibility: hidden; pointer-events: none; transform: translate(8px, -50%) scale(.96); transform-origin: right center; transition: opacity 120ms ease, transform 120ms ease-in, visibility 0s linear 120ms; }
+.af-map-layer-menu[data-open="true"] { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(0, -50%) scale(1); transition: opacity 180ms ease, transform 180ms cubic-bezier(.22, 1, .36, 1), visibility 0s; }
+.af-map-layer-menu button { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 56px; min-height: 38px; padding: 0 6px; border: 0; border-radius: 9px; color: var(--af-green-dark); background: #f1f6f1; font: 700 11px/16px "Noto Sans KR", sans-serif; white-space: nowrap; cursor: pointer; }
+.af-map-layer-menu button svg { width: 15px; height: 15px; flex: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.af-map-layer-menu button[aria-pressed="true"] { color: #fff; background: var(--af-green); }
+.af-map-layer-menu button:disabled { opacity: .45; cursor: not-allowed; }
+.af-map-layer-menu button:focus-visible { outline: 2px solid var(--af-green); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .af-map-layer-menu, .af-map-layer-menu[data-open="true"] { transition: none; } }
+.af-map-layer-error { position: absolute; top: calc(100% + 6px); right: 0; width: 150px; padding: 5px 7px; border-radius: 7px; color: #8b3b2c; background: #fff; box-shadow: 0 2px 8px rgb(23 71 54 / 15%); font-size: 11px; line-height: 15px; }

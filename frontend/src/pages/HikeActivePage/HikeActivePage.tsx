@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { MapLibreMap } from "maplibre-gl";
 import { useCourseUserSpots } from "../../hooks/useCourseUserSpots";
 import { findCourse } from "../../api/hikeMock";
 import { Button } from "../../components/common/Button";
@@ -8,7 +9,7 @@ import { useRestoreActiveHike } from "../../store/hikeSessionRestore";
 import { activeHikeFor } from "../../utils/activeHike";
 import { HikeEndConfirm, HikeProgressPanel, HikeRouteMap, HikeShareSheet, HikeSunsetNotice, SpotFilterChips, SunArc, type SpotFilter } from "../../components/hike";
 import { BottomNavigation, TopBar } from "../../components/layout";
-import { MapAction, MapCompassAction } from "../../components/map";
+import { MapAction, MapCompassAction, MapLayerAction } from "../../components/map";
 import { navigate } from "../../hooks/useHashRoute";
 import { useSunTimes } from "../../hooks/useSunTimes";
 import { hikePaths, navigateTab } from "../hikeRoutes";
@@ -35,6 +36,7 @@ export function HikeActivePage() {
   // 등산을 시작하면 3D 내비 모드(현재 위치를 따라가며 진행 방향을 위로)로 보여 준다. 2D는 경로 전체 보기다.
   const [dimension, setDimension] = useState<"2D" | "3D">("3D");
   const [recenterKey, setRecenterKey] = useState(0);
+  const [map, setMap] = useState<MapLibreMap | null>(null);
   const alertsOn = session?.alertsOn ?? false;
   const [overlay, setOverlay] = useState<"share" | "end" | null>(null);
   const controls = useHikeControls(session, hike);
@@ -52,6 +54,7 @@ export function HikeActivePage() {
     <main className="hike-page__body hike-map-page__body">
       <div className="hike-map-page__map">
         <HikeRouteMap route={controls.route} peak={controls.peak} mountainName={hike.mountainName} traveledKm={controls.traveledKm ?? hike.traveledKm}
+          onMapReady={setMap}
           {...controls.tracking ? { position: session.currentPosition, traveledPath: controls.mapPath } : { currentIndex: hike.currentIndex }}
           progressMeters={controls.progressMeters} stage={session.phase === "downhill" ? "descent" : "ascent"}
           spots={mapSpots} filter={filter} dimension={dimension} recenterKey={recenterKey} navigation
@@ -70,6 +73,7 @@ export function HikeActivePage() {
           {nearby && <NearbyAlert className="hike-map-page__nearby" title={nearby.title} detail={nearby.detail} onClose={nearby.dismiss} />}
         </div>
         <div className="hike-map-page__tools">
+          <MapLayerAction map={map} />
           <MapAction iconName="3D" dimensionMode={dimension} onDimensionModeChange={setDimension}
             aria-label={dimension === "3D" ? "2D 지도로 전환" : "3D 지도로 전환"} />
           <MapAction aria-label="현재 위치로 이동" onClick={() => setRecenterKey(key => key + 1)} />

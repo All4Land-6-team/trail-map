@@ -5,11 +5,9 @@
 .hike-today-page__route-chip strong { overflow: hidden; font: 700 11px/15px "Noto Sans KR", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
 .hike-today-page__route-chip:focus-visible { outline: 2px solid var(--af-green); outline-offset: 2px; }
 .hike-today-page__toast { bottom: 238px; }
-.hike-today-page .hike-map-page__tools { top: 126px; }
 .hike-today-page .hike-route-map__base .base-map__notices { right: 72px; bottom: 300px; }
 @media (max-height: 650px) {
   .hike-today-page__bottom { padding-top: 46px; padding-bottom: 5px; }
   .hike-today-page__route-chip { min-height: 30px; margin-bottom: -3px; }
-  .hike-today-page .hike-map-page__tools { top: 120px; }
   .hike-today-page .hike-route-map__base .base-map__notices { bottom: 214px; }
 }
