@@ -31,6 +31,8 @@ export function HikeTodayPage() {
   const [recenterKey, setRecenterKey] = useState(0);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [askingAlerts, setAskingAlerts] = useState(false);
+  // 「시연 시작」으로 연 알림 확인이면 시연 모드로 시작한다.
+  const [demo, setDemo] = useState(false);
   const location = useLocationPermission();
   const toast = useToastMessage();
   const session = useHikeSession();
@@ -59,16 +61,20 @@ export function HikeTodayPage() {
         setStarting(false);
       }
     }
-    startHikeSession(schedule, exampleMountainId, alertsOn, record);
+    startHikeSession(schedule, exampleMountainId, alertsOn, record, demo);
     navigate(hikePaths.active(alertsOn));
+  };
+
+  const resumeHike = () => {
+    if (!session || session.phase === "complete") return false;
+    navigate(session.phase === "downhill" ? hikePaths.downhill(session.alertsOn) : hikePaths.active(session.alertsOn));
+    return true;
   };
 
   // 위치를 받은 경우에만 알림 수신 여부(HIKE-04)를 묻고 등산 중으로 넘어간다.
   const startHike = async () => {
-    if (session && session.phase !== "complete") {
-      navigate(session.phase === "downhill" ? hikePaths.downhill(session.alertsOn) : hikePaths.active(session.alertsOn));
-      return;
-    }
+    if (resumeHike()) return;
+    setDemo(false);
     const result = await location.check();
     if (result?.status === "granted") {
       // 코스 근처에 오기 전에는 시작하지 않는다. 개발 중에는 VITE_HIKE_START_ANYWHERE=true로 건너뛸 수 있다.
@@ -83,6 +89,14 @@ export function HikeTodayPage() {
     }
     else if (result?.status === "unavailable") toast.show("현재 위치를 받지 못했어요. 잠시 후 다시 시도해 주세요.");
   };
+
+  // 시연: 위치·코스 거리 확인 없이 시작하고, 등산 중에는 코스를 따라 조금씩 전진한다.
+  const startDemo = () => {
+    if (resumeHike()) return;
+    setDemo(true);
+    setAskingAlerts(true);
+  };
+  const hikeOngoing = session !== null && session.phase !== "complete";
 
   return <div className="hike-page hike-map-page hike-today-page">
     <main className="hike-page__body hike-map-page__body">
@@ -115,7 +129,8 @@ export function HikeTodayPage() {
               <SunArc sun={sun} />
               <HikeFloatingControls state="start" busy={location.checking || starting}
                 mainLabel={location.checking ? "위치 확인 중" : starting ? "등산 시작 중" : "등산 시작"}
-                onMain={() => void startHike()} />
+                onMain={() => void startHike()}
+                secondaryLabel={hikeOngoing ? undefined : "시연 시작"} onSecondary={startDemo} />
             </div>
           </section>
         </div>
