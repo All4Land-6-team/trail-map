@@ -25,7 +25,8 @@ export function useHikeControls(session: HikeSession | null, hike?: ActiveHike |
   // 위치가 바뀔 때마다 지도를 다시 만들지 않도록 같은 코스·방향이면 같은 배열을 넘긴다.
   const route = useMemo(() => coursePath ? directedCoursePath(coursePath, phase) : hike?.route, [coursePath, phase, hike?.route]);
   const paused = session?.trackingPaused ?? false;
-  const trackingIssue = useHikeTracking(hikeRecordId, paused);
+  // 시연 모드면 실제 GPS 대신 진행 방향 코스를 따라 조금씩 전진한다.
+  const trackingIssue = useHikeTracking(hikeRecordId, paused, session?.demo && coursePath ? route : undefined);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 

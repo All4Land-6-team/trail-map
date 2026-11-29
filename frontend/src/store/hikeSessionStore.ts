@@ -13,6 +13,8 @@ export type HikeSession = {
   mountainId?: string;
   phase: "active" | "downhill" | "complete";
   alertsOn: boolean;
+  /** 시연 모드: 실제 GPS 대신 코스를 따라 조금씩 전진하는 위치를 기록한다 (오늘의 등산 「시연 시작」). */
+  demo?: boolean;
   /** 백엔드 상태를 바꾸지 않고 이 브라우저의 GPS 수집·전송만 잠시 멈춘다. */
   trackingPaused?: boolean;
   startedAt: string;
@@ -138,11 +140,11 @@ function withCourseProgress(next: HikeSession, previousAlongMeters?: number): Hi
   return { ...next, reachedCourse: reached, courseProgress: progress && gateCourseProgress(progress, reached) };
 }
 
-/** mountainId는 예시 데이터 모드에서만 넘긴다. 일정 API 일정은 일정의 서버 번호를 쓴다. */
-export function startHikeSession(schedule: HikeSchedule, mountainId: string | undefined, alertsOn: boolean, record?: HikeRecord) {
+/** mountainId는 예시 데이터 모드에서만 넘긴다. 일정 API 일정은 일정의 서버 번호를 쓴다. demo면 시연 모드로 시작한다. */
+export function startHikeSession(schedule: HikeSchedule, mountainId: string | undefined, alertsOn: boolean, record?: HikeRecord, demo = false) {
   if (session && session.phase !== "complete") return;
   const next: HikeSession = { schedule: { ...schedule }, mountainId, alertsOn, phase: "active", startedAt: new Date().toISOString(),
-    traveledPath: [], ...(record && fromRecord(record)) };
+    traveledPath: [], ...(record && fromRecord(record)), ...(demo && { demo: true }) };
   update(withCourseProgress({ ...next, descentPathStart: restoredDescentStart(next) }));
 }
 export function setHikeAlerts(alertsOn: boolean) { if (session && session.alertsOn !== alertsOn) update({ ...session, alertsOn }); }

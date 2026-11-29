@@ -18,7 +18,7 @@ function restoreFromSnapshot(saved: HikeSessionSnapshot) {
 }
 
 /**
- * 서버 기록과 저장본이 같은 기록이면 서버에 아직 못 보낸 내용을 저장본에서 가져온다.
+ * 서버 기록과 저장본이 같은 기록이면 서버에 아직 못 보낸 내용을 저장본에서 가져온다. 시연 모드도 이어 간다.
  * - 이동 경로: 못 보낸 위치가 있어 저장본이 더 길면 저장본
  * - 하산: 오프라인에서 누른 하산 시작이 아직 서버에 안 갔으면 저장본의 하산 상태
  */
@@ -26,7 +26,7 @@ function mergeWithSnapshot(record: HikeRecord, saved: HikeSessionSnapshot | null
   const restored = fromRecord(record);
   if (!saved || saved.hikeRecordId !== record.hikeRecordId) return restored;
   const descendingLocally = saved.phase === "downhill" && restored.phase === "active";
-  return { ...restored,
+  return { ...restored, ...(saved.demo && { demo: true }),
     traveledPath: saved.traveledPath.length > restored.traveledPath.length ? saved.traveledPath : restored.traveledPath,
     ...(descendingLocally && { phase: "downhill" as const, descentPathStart: saved.descentPathStart }) };
 }
