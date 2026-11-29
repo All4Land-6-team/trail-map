@@ -129,10 +129,14 @@
 .course-place-detail__kind { display: inline-flex; margin-bottom: 4px; padding: 2px 7px; border-radius: 999px; color: var(--af-green); background: #e8f4e5; font-size: 10px; line-height: 16px; font-weight: 700; }
 .course-place-detail h3 { margin: 0 0 8px; color: var(--af-ink); font-size: 15px; line-height: 22px; }
 .course-place-detail dl { display: grid; gap: 4px; margin: 0; }
-.course-place-detail dl > div { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 6px; font-size: 11px; line-height: 17px; }
+.course-place-detail dl > div { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 7px; font-size: 13px; line-height: 20px; }
 .course-place-detail dt { color: #809286; }
 .course-place-detail dd { margin: 0; color: #435d4e; overflow-wrap: anywhere; }
-.course-place-detail a { display: inline-flex; margin-top: 9px; color: var(--af-green); font-size: 11px; line-height: 17px; font-weight: 700; text-decoration: none; }
+.course-place-detail__status { margin: 9px 0 0; color: #617b6c; font-size: 11px; line-height: 17px; }
+.course-place-detail__status p { margin: 0 0 5px; }
+.course-place-detail__status button { padding: 0; border: 0; color: var(--af-green); background: none; font: inherit; font-weight: 700; cursor: pointer; }
+.course-place-detail__routes { display: grid; gap: 4px; margin-top: 9px; padding: 8px 10px; border-radius: 9px; color: #435d4e; background: #edf5eb; font-size: 13px; line-height: 20px; }
+.course-place-detail a { display: inline-flex; margin-top: 9px; color: var(--af-green); font-size: 13px; line-height: 20px; font-weight: 700; text-decoration: none; }
 .course-place-detail a:focus-visible { outline: 2px solid var(--af-green); outline-offset: 3px; border-radius: 3px; }
 @media (prefers-reduced-motion: reduce) {
   .course-spots[data-category="food"] .course-spot-card { transition: none; }

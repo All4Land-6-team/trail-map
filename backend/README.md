@@ -66,6 +66,18 @@ DB 스키마, PostGIS, Flyway migration 작업 시 `docs/migration.md`를 확인
 공식 시간·난이도와 출처를 보완하는 별도 JSON CLI 및 상세 화면 연동은
 [공식 코스 안내 정보](docs/course-guides.md)를 참고합니다.
 
+## 음식점 상세 보강 API (#200)
+
+`GET /api/v1/courses/{courseId}/food-place-detail`은 프론트가 선택한
+OpenStreetMap 음식점·카페의 이름과 좌표를 받아 카카오 장소 검색 결과와 코스
+출발점 기준 길찾기 정보를 보강합니다. 도로명 주소·업종·전화번호·카카오맵 링크,
+도보 시간·거리와 대중교통 시간·환승·요금을 가능한 범위에서 반환합니다.
+
+실제 REST API 키는 `application-secret.properties`의
+`kakao.map.rest-api-key` 또는 `KAKAO_REST_API_KEY` 환경 변수로만 주입합니다.
+키가 없거나 개별 카카오 API가 실패해도 전체 요청을 실패시키지 않고 확인 가능한
+정보만 반환하므로 프론트는 좌표 등 기존 OSM 정보를 대체 표시할 수 있습니다.
+
 ## Terrain-RGB 타일 API
 
 북한산 Terrain-RGB 산출물은 프로젝트 루트의

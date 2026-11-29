@@ -34,6 +34,31 @@ export type CourseFoodPlace = {
   kind: "restaurant" | "cafe";
   coordinate: [longitude: number, latitude: number];
 };
+export type FoodPlaceRoute = {
+  durationSeconds: number;
+  distanceMeters: number;
+  kakaoMapUrl: string | null;
+};
+export type FoodPlaceDetail = {
+  available: boolean;
+  matched: boolean;
+  roadAddress: string | null;
+  address: string | null;
+  category: string | null;
+  phone: string | null;
+  kakaoMapUrl: string;
+  walking: FoodPlaceRoute | null;
+  publicTransit: {
+    durationSeconds: number;
+    distanceMeters: number;
+    transfers: number;
+    fareWon: number | null;
+  } | null;
+};
+export type FoodPlaceDetailState =
+  | { status: "unavailable" | "loading" }
+  | { status: "success"; detail: FoodPlaceDetail }
+  | { status: "error"; message: string };
 export type CourseDetailView = {
   tab: CourseDetailTab;
   category: SpotCategory;

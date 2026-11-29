@@ -15,7 +15,7 @@ import type { CommunityReview } from "../../types/community";
 import { homePaths, navigateFromHome } from "../../routes/homeRoutes";
 import { setCourseSaved, useSavedCourseIds } from "../../store/courseSelectionStore";
 import type { CourseRequest } from "../../types/course";
-import type { CourseDetailView, CourseSpot, CourseSpotRequest, ProfileVisibility } from "../../types/courseDetail";
+import type { CourseDetailView, CourseFoodPlace, CourseSpot, CourseSpotRequest, ProfileVisibility } from "../../types/courseDetail";
 import { courseSpotAction, isFoodSpot, selectCourseSpots, toggleProfileMetric } from "../../utils/courseProfile";
 import { detailAnalysisView, detailRouteLabel } from "../../utils/courseDetailAnalysis";
 import { useCourseAnalysis } from "./hooks/useCourseAnalysis";
@@ -28,6 +28,7 @@ import { useCourseUserSpots } from "../../hooks/useCourseUserSpots";
 import { coursePhotoSpotDisplay } from "../../utils/coursePhotoSpotDisplay";
 import { withCourseFacilities } from "../../utils/courseFacilities";
 import { useDetailSheet } from "./hooks/useDetailSheet";
+import { useCourseFoodPlace } from "./hooks/useCourseFoodPlace";
 import "./course-detail.css";
 
 export type CourseDetailPageProps = CourseRequest & {
@@ -54,7 +55,7 @@ export function CourseDetailPage({ mountainId, courseId, view = DEFAULT_VIEW, ha
   const [selection, setSelection] = useState<{ key: string; index: number } | null>(null);
   const [communityCourse, setCommunityCourse] = useState<CommunityCourseDto | null>(null);
   const [communityReviews, setCommunityReviews] = useState<CommunityReviewDto[]>([]);
-  const [osmFoodSelection, setOsmFoodSelection] = useState<{ courseKey: string; spot: CourseSpot } | null>(null);
+  const [osmFoodSelection, setOsmFoodSelection] = useState<{ courseKey: string; spot: CourseFoodPlace & { courseId: string } } | null>(null);
   const savedIds = useSavedCourseIds();
   const saved = savedIds.includes(courseId);
   const data = state.status === "success" ? state.data : null;
@@ -63,6 +64,8 @@ export function CourseDetailPage({ mountainId, courseId, view = DEFAULT_VIEW, ha
   const routedFoodSpot = view.foodPlace ? { ...view.foodPlace, courseId } : null;
   const osmFoodSpot = routedFoodSpot?.id === view.spotId ? routedFoodSpot
     : storedFoodSpot?.id === view.spotId ? storedFoodSpot : null;
+  const foodDetail = useCourseFoodPlace(data?.course.backendCourseId, osmFoodSpot,
+    view.tab === "spots" && view.category === "food" && !!osmFoodSpot);
   const control = useParkControl(data?.course.routeSource ? data.course.backendCourseId : undefined, mountainId,
     view.tab === "spots" && view.category === "control");
   const examplePhotos = import.meta.env.DEV && import.meta.env.VITE_COURSE_PHOTO_SPOTS_SOURCE === "mock"
@@ -203,6 +206,7 @@ export function CourseDetailPage({ mountainId, courseId, view = DEFAULT_VIEW, ha
             onSelect={index => setSelection({ key: selectionKey, index })} onToggle={toggleMetric} onReviewsOpen={onReviewsOpen ? () => onReviewsOpen(request) : undefined} />
           : <CourseSpots control={control} spots={spots} category={view.category}
             selectedId={view.category === "food" ? osmFoodSpot?.id : view.spotId}
+            foodDetail={foodDetail.state} onRetryFoodDetail={foodDetail.retry}
             userSpots={userState} onRetryUserSpots={userRequest.retry}
             restrooms={restrooms.state} onRetryRestrooms={restrooms.retry}
             water={water.state} onRetryWater={water.retry}

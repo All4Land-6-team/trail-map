@@ -4,7 +4,7 @@ import { Button } from "../../../components/common/Button";
 import { TabBar } from "../../../components/layout";
 import { EmptyState } from "../../../components/feedback";
 import { COURSE_FACILITY_RADIUS_METERS } from "../../../api/courseFacilities";
-import type { CourseFacilitiesState, CourseSpot, SpotCategory } from "../../../types/courseDetail";
+import type { CourseFacilitiesState, CourseSpot, FoodPlaceDetailState, SpotCategory } from "../../../types/courseDetail";
 import { isFoodSpot, SPOT_CATEGORIES, spotCategoryLabel } from "../../../utils/courseProfile";
 
 import { CourseControl } from "./CourseControl";
@@ -22,11 +22,16 @@ type Props = {
   onRetryWater: () => void;
   userSpots: CourseFacilitiesState;
   onRetryUserSpots: () => void;
+  foodDetail?: FoodPlaceDetailState;
+  onRetryFoodDetail?: () => void;
   onCategory: (category: SpotCategory) => void;
   onOpen: (spot: CourseSpot) => void;
 };
 
-export function CourseSpots({ control, spots, category, selectedId, restrooms, onRetryRestrooms, water, onRetryWater, shelters, onRetryShelters, userSpots, onRetryUserSpots, onCategory, onOpen }: Props) {
+const minutes = (seconds: number) => `${Math.max(1, Math.ceil(seconds / 60))}분`;
+const distance = (meters: number) => meters < 1000 ? `${Math.round(meters)}m` : `${(meters / 1000).toFixed(1)}km`;
+
+export function CourseSpots({ control, spots, category, selectedId, restrooms, onRetryRestrooms, water, onRetryWater, shelters, onRetryShelters, userSpots, onRetryUserSpots, foodDetail = { status: 'unavailable' }, onRetryFoodDetail, onCategory, onOpen }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
   const lastAutoScrolledFoodId = useRef<string | undefined>(undefined);
   const facilityGroups = [
@@ -70,15 +75,32 @@ export function CourseSpots({ control, spots, category, selectedId, restrooms, o
       음수대는 샘터·약수터를 포함합니다. 현재 이용 가능 여부와 음용 적합 여부는 확인되지 않았어요.
     </p>}
     <div id="course-spots-content" className="course-spots__body" role="tabpanel" tabIndex={0} aria-label={spotCategoryLabel(category)}
-      aria-busy={(category === "control" && control.state.status === "loading") || facilityGroups.some(group => group.state.status === "loading") || (includesUserSpots && userSpots.status === 'loading')}>
+      aria-busy={(category === "control" && control.state.status === "loading") || facilityGroups.some(group => group.state.status === "loading") || (includesUserSpots && userSpots.status === 'loading') || (includesNearby && foodDetail.status === 'loading')}>
       {includesNearby && !selectedPlace && <p className="course-spots__status" role="status">선택한 장소 정보가 여기에 표시됩니다.</p>}
       {selectedPlace && <article className="course-place-detail" aria-label={`${selectedPlace.name} 상세 정보`}>
         <span className="course-place-detail__kind">{selectedPlace.kind === 'cafe' ? '카페' : '음식점'}</span>
         <h3>{selectedPlace.name}</h3>
         <dl>
-          <div><dt>출처</dt><dd>OpenStreetMap 배경지도</dd></div>
-          <div><dt>위치</dt><dd>{selectedPlace.coordinate.join(', ')}</dd></div>
+          {foodDetail.status === 'success' && foodDetail.detail.category && <div><dt>업종</dt><dd>{foodDetail.detail.category}</dd></div>}
+          <div><dt>위치</dt><dd>{foodDetail.status === 'success'
+            ? foodDetail.detail.roadAddress || foodDetail.detail.address || selectedPlace.coordinate.join(', ')
+            : selectedPlace.coordinate.join(', ')}</dd></div>
+          {foodDetail.status === 'success' && foodDetail.detail.phone && <div><dt>전화</dt><dd>{foodDetail.detail.phone}</dd></div>}
         </dl>
+        {foodDetail.status === 'loading' && <p className="course-place-detail__status" role="status">상세 정보를 불러오는 중이에요.</p>}
+        {foodDetail.status === 'error' && <div className="course-place-detail__status">
+          <p role="alert">{foodDetail.message}</p>
+          {onRetryFoodDetail && <button type="button" onClick={onRetryFoodDetail}>다시 시도</button>}
+        </div>}
+        {foodDetail.status === 'success' && <>
+          <div className="course-place-detail__routes" aria-label="코스 시작점에서 음식점까지 이동 정보">
+            {foodDetail.detail.walking && <span>도보 {minutes(foodDetail.detail.walking.durationSeconds)} · {distance(foodDetail.detail.walking.distanceMeters)}</span>}
+            {foodDetail.detail.publicTransit && <span>대중교통 {minutes(foodDetail.detail.publicTransit.durationSeconds)} · 환승 {foodDetail.detail.publicTransit.transfers}회
+              {foodDetail.detail.publicTransit.fareWon !== null ? ` · ${foodDetail.detail.publicTransit.fareWon.toLocaleString('ko-KR')}원` : ''}</span>}
+            {!foodDetail.detail.walking && !foodDetail.detail.publicTransit && <span>이동 정보를 확인하지 못했어요.</span>}
+          </div>
+          <a href={foodDetail.detail.kakaoMapUrl} target="_blank" rel="noreferrer">카카오맵에서 보기 →</a>
+        </>}
       </article>}
       {includesUserSpots && userSpots.status === 'loading' && <p role="status">사용자 스팟을 불러오는 중이에요.</p>}
       {includesUserSpots && userSpots.status === 'unavailable' && <p role="status">이 코스의 사용자 스팟 조회를 준비 중이에요.</p>}
