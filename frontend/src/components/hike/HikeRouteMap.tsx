@@ -72,8 +72,8 @@ const NAV_PITCH_UP_STEP = 5;
 const NAV_PITCH_RECOVER_MOVES = 3;
 /** 가까이 붙여 화면에 들어오는 범위를 줄인다. 멀리 지평선 쪽 지형 타일을 덜 요청한다. */
 const NAV_ZOOM = 18.5;
-/** 현재 위치를 화면 아래쪽에 두어 앞쪽 경로를 넓게 보여 준다 (지도 높이 대비 위쪽 여백 비율) */
-const NAV_TOP_PADDING_RATIO = 0.55;
+/** 현재 위치를 하단 시트 바로 위쪽(이만큼 위)에 두어 앞쪽 경로를 넓게 보여 준다. 시트 위 해 궤적과 겹치지 않는 높이다. */
+const NAV_MARKER_ABOVE_SHEET = 180;
 /** 등산을 시작하면 직전 화면의 시점에서 내비 시점으로 옮겨 가는 시간 */
 const NAV_INTRO_MS = 2200;
 /** 직전 화면의 시점을 이어받는 최대 경과 시간 */
@@ -98,10 +98,14 @@ function routeBounds(route: LngLat[]) {
   return route.reduce((bounds, point) => bounds.extend(point), new LngLatBounds(route[0], route[0]));
 }
 
-/** 지도 위에 겹친 하단 시트(useDraggableSheet)가 가리는 높이만큼 아래 여백을 더한다 */
+/** 지도 위에 겹친 하단 시트(useDraggableSheet)가 가리는 높이. 시트가 없으면 0 */
+function sheetInset(container: HTMLElement | null) {
+  return container ? parseFloat(getComputedStyle(container).getPropertyValue("--hike-sheet-height")) || 0 : 0;
+}
+
+/** 지도 위에 겹친 하단 시트가 가리는 높이만큼 아래 여백을 더한다 */
 function withSheetInset(padding: PaddingOptions, container: HTMLElement | null): PaddingOptions {
-  const inset = container ? parseFloat(getComputedStyle(container).getPropertyValue("--hike-sheet-height")) || 0 : 0;
-  return { ...padding, bottom: (padding.bottom ?? 0) + inset };
+  return { ...padding, bottom: (padding.bottom ?? 0) + sheetInset(container) };
 }
 
 type SavedCamera = { center: LngLat; zoom: number; pitch: number; bearing: number; padding: PaddingOptions; savedAt: number };
@@ -302,8 +306,11 @@ export function HikeRouteMap({
       target.easeTo({ ...animation, ...cameraForTwoPoints(center, onCourse, available, NAV_ZOOM), padding });
       return;
     }
-    target.easeTo({ ...animation, center, zoom: NAV_ZOOM,
-      padding: { top: Math.min(height * NAV_TOP_PADDING_RATIO, Math.max(0, height - bottom - 80)), bottom, left: 0, right: 0 } });
+    // 시트가 실제로 가리는 높이 위쪽, NAV_MARKER_ABOVE_SHEET 지점에 현재 위치를 둔다 (가운데 = 위·아래 여백 사이 중간).
+    const covered = Math.min(height, sheetInset(shellRef.current) || (paddingRef.current.bottom ?? 0));
+    const visibleBottom = height - covered;
+    const top = Math.max(0, visibleBottom - 2 * NAV_MARKER_ABOVE_SHEET);
+    target.easeTo({ ...animation, center, zoom: NAV_ZOOM, padding: { top, bottom: covered, left: 0, right: 0 } });
   }, []);
 
   // 위치를 받을 때마다 내비 카메라를 옮긴다. 처음 한 번은 직전 시점에서 내비 시점으로 천천히 옮겨 가고,
