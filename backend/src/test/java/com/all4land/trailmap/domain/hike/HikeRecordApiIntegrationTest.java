@@ -1,5 +1,6 @@
 package com.all4land.trailmap.domain.hike;
 
+import com.all4land.trailmap.domain.hike.service.HikeRecordAutoFinisher;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.UUID;
 
@@ -50,6 +52,7 @@ class HikeRecordApiIntegrationTest {
             .withUsername("postgres")
             .withPassword("postgres");
 
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final String TODAY = LocalDate.now(ZoneId.of("Asia/Seoul")).toString();
     private static final String TOMORROW = LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(1).toString();
 
@@ -58,6 +61,9 @@ class HikeRecordApiIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    HikeRecordAutoFinisher autoFinisher;
 
     long userId;
     long otherUserId;
@@ -229,6 +235,33 @@ class HikeRecordApiIntegrationTest {
     }
 
     @Test
+    void 종료하지_않은_기록은_시작한_날_24시가_지나면_마지막_위치_시각으로_종료한다() throws Exception {
+        OffsetDateTime todayStart = LocalDate.now(SEOUL).atStartOfDay(SEOUL).toOffsetDateTime();
+        OffsetDateTime tomorrowStart = todayStart.plusDays(1);
+        // 마지막 위치가 11시 → 11시 종료 / 위치 없음(하산 중) → 시작 시각 종료 / 마지막 위치가 다음 날 1시 → 24시 종료
+        long withPositions = pastRecord(userId, todayStart.plusHours(9), todayStart.plusHours(11), "IN_PROGRESS");
+        long noPositions = pastRecord(otherUserId, todayStart.plusHours(9), null, "DESCENDING");
+        long afterMidnight = pastRecord(insertUser(), todayStart.plusHours(9), tomorrowStart.plusHours(1), "IN_PROGRESS");
+
+        // 아직 그날이면 그대로 둔다.
+        autoFinisher.finishPastRecords(tomorrowStart.minusMinutes(1));
+        assertThat(recordStatus(withPositions)).isEqualTo("IN_PROGRESS");
+        assertThat(recordStatus(noPositions)).isEqualTo("DESCENDING");
+
+        assertThat(autoFinisher.finishPastRecords(tomorrowStart)).isGreaterThanOrEqualTo(3);
+        assertFinished(withPositions, todayStart.plusHours(11), 2 * 3600);
+        assertFinished(noPositions, todayStart.plusHours(9), 0);
+        assertFinished(afterMidnight, tomorrowStart, 15 * 3600);
+
+        mockMvc.perform(asUser(userId, get("/v1/hike-records/active")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(nullValue()));
+        // 이미 종료한 기록은 다시 바꾸지 않는다.
+        autoFinisher.finishPastRecords(tomorrowStart.plusDays(1));
+        assertFinished(withPositions, todayStart.plusHours(11), 2 * 3600);
+    }
+
+    @Test
     void 진행_중_기록을_조회하고_오늘이_아니거나_이미_시작한_일정은_시작할_수_없다() throws Exception {
         long recordId = startedRecord(userId);
 
@@ -359,6 +392,34 @@ class HikeRecordApiIntegrationTest {
         return start(requestUserId, createSchedule(requestUserId, TODAY))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString().transform(body -> id(body, "$.data.hikeRecordId"));
+    }
+
+    /** 오늘 일정으로 시작한 뒤 시작 시각·마지막 위치 시각·상태를 정해 둔 기록 */
+    private long pastRecord(long requestUserId, OffsetDateTime startedAt, OffsetDateTime lastPositionAt, String status) throws Exception {
+        long recordId = startedRecord(requestUserId);
+        jdbcTemplate.update("""
+                UPDATE hike_record SET started_at = ?, last_position_recorded_at = ?, hike_status = ?,
+                    traveled_path = CASE WHEN ? THEN ST_GeomFromText('LINESTRING(126.97 37.65, 126.97 37.651)', 4326) END
+                WHERE hike_record_id = ?
+                """, startedAt, lastPositionAt, status, lastPositionAt != null, recordId);
+        return recordId;
+    }
+
+    private String recordStatus(long recordId) {
+        return jdbcTemplate.queryForObject("SELECT hike_status FROM hike_record WHERE hike_record_id = ?", String.class, recordId);
+    }
+
+    private void assertFinished(long recordId, OffsetDateTime endedAt, int durationSeconds) {
+        var row = jdbcTemplate.queryForMap("""
+                SELECT hike_status, ended_at, actual_duration_seconds, traveled_distance_meters
+                FROM hike_record WHERE hike_record_id = ?
+                """, recordId);
+        assertThat(row.get("hike_status")).isEqualTo("COMPLETED");
+        assertThat(((java.sql.Timestamp) row.get("ended_at")).toInstant()).isEqualTo(endedAt.toInstant());
+        assertThat(row.get("actual_duration_seconds")).isEqualTo(durationSeconds);
+        if (durationSeconds > 0) {
+            assertThat((Double) row.get("traveled_distance_meters")).isCloseTo(111.0, within(2.0));
+        }
     }
 
     private ResultActions start(long requestUserId, long scheduleId) throws Exception {
