@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { MapLibreMap } from "maplibre-gl";
 import { Typography } from "../../../components/common/Typography";
 import { BottomNavigation, TopBar, type BottomDestination } from "../../../components/layout";
-import { BaseMap, MapAction, MapCompassAction, supportsTerrain, type MapDimension, type MapRoute, type TerrainStatus } from "../../../components/map";
+import { BaseMap, MapAction, MapCompassAction, MapLayerAction, supportsTerrain, type MapDimension, type MapRoute, type TerrainStatus } from "../../../components/map";
 import { BottomSheet } from "../../../components/overlay";
 import { BUKHANSAN_CENTER } from "../data";
 import type { CartCourse, ElevationChartSeries } from "../types";
@@ -85,7 +85,8 @@ export function CourseCompareScreen({
         showAction={false}
         className="cart-map-topbar"
       />
-      <div className="cart-map-actions" aria-label="지도 도구">
+      <div className="cart-map-actions af-map-tool-stack" aria-label="지도 도구">
+        <MapLayerAction map={map} />
         <MapAction dimensionMode={dimension === "2D" ? "3D" : "2D"}
           aria-label={`${dimension === "2D" ? "3D" : "2D"} 지도 보기`}
           aria-busy={terrainEnabled && terrainStatus === "loading"}

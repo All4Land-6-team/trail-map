@@ -11,8 +11,11 @@
 .hike-map-page__top { position: absolute; z-index: 2; top: 16px; right: 0; left: 0; display: flex; flex-direction: column; gap: 11px; pointer-events: none; }
 .hike-map-page__top > * { pointer-events: auto; }
 .hike-map-page__top .af-top-bar { width: auto; margin: 0 16px; }
-.hike-map-page__tools { position: absolute; z-index: 2; top: 127px; right: 17px; display: flex; flex-direction: column; gap: 6px; }
-.hike-map-page__tools .af-map-action { border-color: transparent; border-radius: 12px; box-shadow: 0 3px 5px rgba(23, 71, 54, .1); }
+.hike-map-page__tools { position: absolute; z-index: 2; top: calc(128px + env(safe-area-inset-top)); right: 17px; display: flex; flex-direction: column; gap: 8px; }
+.hike-map-page__tools .af-map-action { width: 38px; height: 38px; border-color: transparent; border-radius: 12px; box-shadow: 0 3px 5px rgba(23, 71, 54, .1); }
+@media (max-height: 720px) {
+  .hike-map-page__tools { top: calc(122px + env(safe-area-inset-top)); }
+}
 /* 지도 위로 25px 겹쳐 올라오는 하단 시트 */
 .hike-map-sheet { position: relative; z-index: 3; flex: none; margin-top: -25px; padding: 28px 20px 20px; border-radius: 25px 25px 0 0; color: var(--af-ink); background: #fff; box-shadow: 0 -8px 12px rgba(23, 71, 54, .06); }
 .hike-map-sheet__eyebrow { margin: 0; color: var(--af-green); font: 700 10px/14px "Noto Sans KR", sans-serif; letter-spacing: -.02em; }

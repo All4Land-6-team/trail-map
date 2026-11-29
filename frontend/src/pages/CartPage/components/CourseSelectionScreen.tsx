@@ -4,7 +4,7 @@ import { Button } from "../../../components/common/Button";
 import { Icon } from "../../../components/common/Icon";
 import { Typography } from "../../../components/common/Typography";
 import { BottomNavigation, TopBar, type BottomDestination } from "../../../components/layout";
-import { BaseMap, MapAction, MapCompassAction, supportsTerrain, type MapDimension, type MapRoute, type TerrainStatus } from "../../../components/map";
+import { BaseMap, MapAction, MapCompassAction, MapLayerAction, supportsTerrain, type MapDimension, type MapRoute, type TerrainStatus } from "../../../components/map";
 import { BottomSheet } from "../../../components/overlay";
 import { BUKHANSAN_CENTER, formatCourseDuration, MAX_COMPARISON_COURSES } from "../data";
 import type { CartCourse } from "../types";
@@ -71,7 +71,8 @@ export function CourseSelectionScreen({
         showAction={false}
         className="cart-map-topbar"
       />
-      <div className="cart-map-actions" aria-label="지도 도구">
+      <div className="cart-map-actions af-map-tool-stack" aria-label="지도 도구">
+        <MapLayerAction map={map} />
         <MapAction dimensionMode={dimension === "2D" ? "3D" : "2D"}
           aria-label={`${dimension === "2D" ? "3D" : "2D"} 지도 보기`}
           aria-busy={terrainEnabled && terrainStatus === "loading"}

@@ -42,7 +42,7 @@ export function CourseListPage({ mountainId, initialCourseId, onBack = () => nav
   const scheduledIds = schedules.filter(item => !scheduleRecordView(item, session)).map(item => item.courseId);
   const enhancedMap = supportsTerrain(mountainId);
   const { rootRef, style, peek, mapBottomInset, handleProps, previewControls } = useSnappingMapSheet({ navigationSelector: ".course-page__nav",
-    label: "코스 목록 바텀시트", trackSettledInset: enhancedMap, sheetSelector: ".course-list-sheet" });
+    label: "코스 목록 바텀시트", trackSettledInset: true, sheetSelector: ".course-list-sheet" });
   const [selectionRevision, setSelectionRevision] = useState(0);
   const discovery = useCourseDiscovery(mountainId, initialCourseId);
   const savedIds = useSavedCourseIds();

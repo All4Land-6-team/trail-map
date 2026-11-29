@@ -1,9 +1,11 @@
-.course-map { position: absolute; inset: 0; overflow: hidden; }
+.course-map { --map-visible-bottom: var(--course-map-bottom-inset, 0px); position: absolute; inset: 0; overflow: hidden; }
+.course-map--detail { --map-visible-bottom: var(--map-sheet-height, 0px); }
 .course-map--list { z-index: 0; }
 .course-map--list .course-map__spot { z-index: 1; }
 .course-map--list .course-map__spot[aria-pressed="true"] { z-index: 2; }
 .course-map__preview button { border: 1px solid #d0e2da; border-radius: 10px; background: #fff; color: #155c4c; padding: 7px 8px; font: inherit; font-size: 10px; cursor: pointer; }
-.course-map__overview { padding: 0; font-size: 10px; white-space: nowrap; }
+.course-map__overview { padding: 0; }
+.course-map__overview img { display: block; width: 30px; height: 30px; }
 .course-map__overview:disabled, .course-map__preview button:disabled { opacity: .5; cursor: default; }
 .course-route-endpoint { width: 18px; height: 18px; pointer-events: none; }
 .course-route-endpoint__symbol { display: block; width: 14px; height: 14px; border: 3px solid #087f72; border-radius: 50%; background: #fff; }
@@ -13,22 +15,28 @@
 .course-map__preview { position: absolute; top: calc(82px + env(safe-area-inset-top)); left: 12px; z-index: 3; display: flex; flex-wrap: wrap; gap: 4px; max-width: 220px; }
 .course-map__preview-note { flex-basis: 100%; color: #225548; background: rgb(255 255 255 / 90%); font-size: 10px; border-radius: 4px; padding: 2px 5px; }
 .course-map__base, .course-map__base .base-map { width: 100%; height: 100%; }
-.course-map__actions { position: absolute; z-index: 2; top: calc(93px + env(safe-area-inset-top)); right: 20px; display: flex; flex-direction: column; gap: 9px; }
-.course-map__actions .af-map-action { width: 45px; height: 45px; border-color: transparent; border-radius: 14px; box-shadow: 0 5px 7px rgb(23 71 54 / 6%); }
+.course-map__actions { z-index: 5; }
+.af-map-tool-stack.course-map__location { top: auto; bottom: calc(var(--course-map-bottom-inset, 0px) + 8px); }
+.course-map--detail .course-map__location { bottom: calc(var(--map-sheet-height, 296px) + 8px); }
+.course-map__actions .af-map-action { width: var(--map-tool-size); height: var(--map-tool-size); }
 .course-map__actions .af-map-action--dimension { color: var(--af-green-dark); background: #fff; font-size: 14px; line-height: 20px; }
-.course-map__actions [data-icon-name="Locate"] { width: 22px !important; height: 22px !important; }
 .course-map__summit { position: absolute; z-index: 1; display: flex; align-items: center; gap: 8px; transform: translate(-8px, -8px); pointer-events: none; color: #617b6c; font-size: 12px; line-height: 18px; white-space: nowrap; }
 .course-map__summit img { display: block; flex: none; }
 .course-map__example { position: absolute; bottom: calc(var(--map-sheet-height, 0px) + 25px); left: 12px; padding: 3px 6px; border-radius: 5px; color: #617b6c; background: rgb(255 255 255 / 92%); font-size: 10px; pointer-events: none; }
 .course-map__base .base-map__notices { z-index: 3; top: calc(78px + env(safe-area-inset-top)); right: 75px; left: 12px; width: auto; max-height: calc(100% - 105px); overflow-y: auto; }
-.course-map--detail .course-map__actions { top: calc(88px + env(safe-area-inset-top)); right: 16px; gap: 7px; }
-.course-map--detail .af-map-action { width: 38px; height: 38px; border-radius: 13px; }
-.course-map--detail[data-map-mode="3D"] .af-map-action--dimension { color: #fff; background: var(--af-green); }
+.course-map--detail .course-map__actions { right: 17px; gap: var(--map-tool-gap); }
+.course-map--detail .course-map__location { right: 17px; }
+.course-map--detail .af-map-action { width: var(--map-tool-size); height: var(--map-tool-size); border-radius: 13px; }
+.course-map[data-map-mode="3D"] .af-map-action--dimension { color: #fff; background: var(--af-green); }
 .course-map--detail .course-map__summit { gap: 7px; transform: translate(-6.5px, -6.5px); font-size: 10px; }
 .course-map--detail .course-map__peak { position: absolute; bottom: 9px; left: -12px; }
 .course-map__profile-point { position: absolute; z-index: 3; pointer-events: none; transform: translate(-9px, -7px); }
 .course-map__profile-point img { display: block; }
 .course-map .course-map__spot { position: absolute; z-index: 4; transform: translate(-50%, -50%); }
+.course-map--list[data-spots-visible="true"] .course-map__spot { transform-origin: center; animation: course-spot-appear 180ms cubic-bezier(.22,1,.36,1); }
+.course-map--list[data-spots-visible="false"] .course-map__spot { transform-origin: center; pointer-events: none; animation: course-spot-disappear 120ms ease-in forwards; }
+@keyframes course-spot-appear { from { opacity: 0; transform: translate(-50%, -50%) scale(.72); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@keyframes course-spot-disappear { from { opacity: 1; transform: translate(-50%, -50%) scale(1); } to { opacity: 0; transform: translate(-50%, -50%) scale(.72); } }
 .course-map__spot[aria-pressed="true"] { z-index: 5; box-shadow: 0 0 0 2px rgb(77 77 77 / 22%); }
 .course-map__osm-food-marker { width: 38px; height: 38px; border: 0; background: transparent; }
 .course-map__osm-food-marker .af-spot-marker__symbol { width: 28px; height: 28px; border: 1.5px solid #e8754e; background: #fff8f3; box-shadow: 0 2px 7px rgb(65 45 35 / 16%); transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
@@ -45,9 +53,12 @@
 .af-spot-marker--compact[data-kind="cafe"] .af-spot-marker__symbol { background: #fff8f3; }
 .af-spot-marker__label { position: absolute; top: 3px; left: calc(100% + 4px); padding: 2px 6px; border-radius: 5px; background: #fff; color: var(--af-ink); font-size: 10px; line-height: 16px; white-space: nowrap; box-shadow: 0 1px 5px rgb(23 71 54 / 8%); }
 @media (prefers-reduced-motion: reduce) {
+  .course-map--list[data-spots-visible] .course-map__spot { animation: none; }
   .course-map__osm-food-marker .af-spot-marker__symbol { transition: none; }
 }
+@media (max-height: 720px) {
+  .course-map--detail .course-map__actions { top: calc(122px + env(safe-area-inset-top)); }
+}
 @media (max-height: 580px) {
-  .course-map--detail .course-map__actions { top: 76px; right: 10px; flex-direction: row; }
-  .course-map--detail .af-map-action { width: 32px; height: 32px; }
+  .course-map--detail .course-map__actions { top: calc(76px + env(safe-area-inset-top)); right: 17px; flex-direction: row; gap: 6px; }
 }

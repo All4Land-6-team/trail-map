@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import type { MapLibreMap } from "maplibre-gl";
 import { Chip } from "../../../components/common/Chip";
 import { BottomNavigation, TopBar, type BottomDestination } from "../../../components/layout";
-import { BaseMap, MapAction, MapCompassAction, SpotMarker, type MapRoute } from "../../../components/map";
+import { BaseMap, MapAction, MapCompassAction, MapLayerAction, SpotMarker, type MapRoute } from "../../../components/map";
 
 type HikeMapSceneProps = {
   title: string;
@@ -22,6 +23,7 @@ export function HikeMapScene({
   onBack,
   onNavigate,
 }: HikeMapSceneProps) {
+  const [map, setMap] = useState<MapLibreMap | null>(null);
   const longitudes = route.coordinates.map(([longitude]) => longitude);
   const latitudes = route.coordinates.map(([, latitude]) => latitude);
   const bounds: [[number, number], [number, number]] = [
@@ -37,6 +39,7 @@ export function HikeMapScene({
         fitBoundsPadding={{ top: 145, right: 50, bottom: 255, left: 50 }}
         routes={[route]}
         showNavigationControl={false}
+        onMapReady={setMap}
         className="hike-map"
       />
       <TopBar title={title} onBack={onBack} showAction={false} className="hike-topbar" />
@@ -45,7 +48,8 @@ export function HikeMapScene({
           <Chip key={label} label={label} selected={index === 0} />
         ))}
       </div>
-      <div className="hike-map-actions">
+      <div className="hike-map-actions af-map-tool-stack">
+        <MapLayerAction map={map} />
         <MapAction iconName="3D" defaultDimensionMode="3D" />
         <MapAction iconName="Locate" />
         <MapCompassAction />

@@ -206,10 +206,10 @@ test('실제 코스 담기 → 장바구니 변환 → 해제는 DB 식별자와
   }
 });
 
-test('DEM 지원 산 목록은 개선된 지도와 시트 미리보기 생명주기를 함께 연결한다', () => {
+test('코스 목록은 시트 높이를 추적하고 DEM 지원 산에서는 지도 미리보기를 연결한다', () => {
   const list = readFileSync(new URL('../src/pages/CourseListPage/CourseListPage.tsx', import.meta.url), 'utf8');
   assert.match(list, /const enhancedMap = supportsTerrain\(mountainId\)/);
-  assert.match(list, /trackSettledInset: enhancedMap/);
+  assert.match(list, /trackSettledInset: true/);
   assert.match(list, /enhanced=\{enhancedMap\}/);
   assert.match(list, /onPreviewStart=\{previewControls.begin\}/);
   assert.match(list, /onPreviewEnd=\{previewControls.end\}/);

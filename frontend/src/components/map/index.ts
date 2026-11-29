@@ -1,4 +1,6 @@
 export { MapAction } from "./MapAction";
+export { MapLayerAction } from "./MapLayerAction";
+export { MapRecenterCompassAction } from "./MapRecenterCompassAction";
 export type { MapActionProps, MapDimension } from "./MapAction";
 export { SpotMarker } from "./SpotMarker";
 export type { SpotMarkerProps, SpotKind } from "./SpotMarker";
