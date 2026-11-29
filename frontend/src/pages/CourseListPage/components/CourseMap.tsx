@@ -14,9 +14,12 @@ const FILTERS = [
 type FacilityFilter = typeof FILTERS[number][0];
 const EMPTY: readonly CourseSpot[] = [];
 
-type CourseMapProps = CourseRouteMapProps & { onOsmFoodOpen?: (poi: OsmFoodPoi) => void };
+type CourseMapProps = CourseRouteMapProps & {
+  onOsmFoodOpen?: (poi: OsmFoodPoi) => void;
+  onSpotOpen?: (spot: CourseSpot) => void;
+};
 
-export function CourseMap({ onOsmFoodOpen, ...props }: CourseMapProps) {
+export function CourseMap({ onOsmFoodOpen, onSpotOpen, ...props }: CourseMapProps) {
   const [visible, setVisible] = useState(true);
   const [filter, setFilter] = useState<FacilityFilter>("all");
   const [osmFoodSelection, setOsmFoodSelection] = useState<{ courseId: string; poi: OsmFoodPoi } | null>(null);
@@ -24,8 +27,8 @@ export function CourseMap({ onOsmFoodOpen, ...props }: CourseMapProps) {
   const selectedOsmFood = osmFoodSelection?.courseId === courseId ? osmFoodSelection.poi : null;
   const serverId = props.selected?.routeSource ? props.selected.backendCourseId : undefined;
   const foodSelected = filter === "food";
-  const { spots, loading, failed } = useCourseMapSpots(courseId, props.mountainId ?? "", serverId,
-    props.selected?.analysisReference?.mountainId, visible && !foodSelected, foodSelected ? "all" : filter);
+  const { spots, loading, failed, retry } = useCourseMapSpots(courseId, serverId,
+    visible && !foodSelected, foodSelected ? "all" : filter);
 
   return <>
     <CourseRouteMap {...props} extraMapAction={serverId !== undefined && <MapAction
@@ -40,7 +43,9 @@ export function CourseMap({ onOsmFoodOpen, ...props }: CourseMapProps) {
         onOsmFoodOpen?.(poi);
       }} onSpotSelect={id => {
       const spot = spots.find(item => item.id === id);
-      if (spot) props.onNotify(spot.name);
+      if (!spot) return;
+      if (onSpotOpen) onSpotOpen(spot);
+      else props.onNotify(spot.name);
     }} />
     {visible && serverId !== undefined && <div className="course-facility-controls">
       <div className="course-facility-filters" role="group" aria-label="스팟 및 주변 장소 종류">
@@ -48,8 +53,8 @@ export function CourseMap({ onOsmFoodOpen, ...props }: CourseMapProps) {
           onClick={() => setFilter(kind)} />)}
       </div>
       <div className="course-facility-status" role="status">
-        {!foodSelected && (failed.length ? "스팟 조회 실패" : loading ? "스팟 조회 중" : !spots.length ? "주변 스팟 없음" : "")}
-        {failed.length > 0 && <button type="button" onClick={() => failed.forEach(request => request.retry())}>다시 시도</button>}
+        {!foodSelected && (failed ? "스팟 조회 실패" : loading ? "스팟 조회 중" : !spots.length ? "주변 스팟 없음" : "")}
+        {failed && <button type="button" onClick={retry}>다시 시도</button>}
       </div>
     </div>}
   </>;

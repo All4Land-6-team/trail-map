@@ -111,6 +111,14 @@ TERRAIN_CACHE_MAX_AGE=PT1H
 
 이동 거리는 경로 길이를 구면 거리(`geography`)로 계산하며, 위치를 한 번도 받지 않았으면 `null`입니다. 등산 종료는 진행 중 기록의 `hikeRecordId`로 `POST /api/v1/hike-records/{hikeRecordId}/finish`를 호출합니다.
 
+### 등산 담기 API
+
+로그인한 계정에 담은 코스를 저장합니다(`saved_course`). 빼면 지우지 않고 `deleted_at`을 남기며, 같은 코스를 두 번 담을 수 없습니다.
+
+- `GET /api/v1/saved-courses`: 내가 담은 코스(`courseId`, `mountainId`, 코스 경로 산 키 `mountainKey`, `savedAt`)를 담은 순서로 조회합니다.
+- `PUT /api/v1/saved-courses/{courseId}`: 코스를 담습니다. 이미 담겨 있으면 그대로 돌려줍니다. 없는 코스는 `SAVED_404_2`입니다.
+- `DELETE /api/v1/saved-courses/{courseId}`: 코스를 뺍니다. 담겨 있지 않아도 성공합니다.
+
 등산 기록이 있는 일정은 수정(`PATCH /api/v1/hike-schedules/{scheduleId}`)·삭제(`DELETE`)할 수 없고, 같은 날짜 대체 등록(`replaceExisting=true`)으로도 지울 수 없습니다. 진행 중·하산 중 기록이면 `HIKE_409_6`, 종료한 기록이면 `HIKE_409_7`입니다. 기록과 일정의 코스·날짜가 어긋나거나 종료한 기록이 캘린더에서 사라지지 않게 하기 위해서입니다.
 
 일정 조회(`GET /api/v1/hike-schedules`, `GET /api/v1/hike-schedules/{scheduleId}`)와 수정 응답에는 그 일정의 등산 기록 요약 `hikeRecord`(`hikeRecordId`, `status`, `startedAt`, `endedAt`, `traveledDistanceMeters`, `actualDurationSeconds`)가 들어갑니다. 아직 등산을 시작하지 않았거나 기록이 삭제됐으면 `null`입니다. 내 등산 캘린더는 이 값으로 완료한 등산(`COMPLETED`)과 끝내지 않은 등산(`IN_PROGRESS`·`DESCENDING`)을 표시하고, 기록 상세는 `hikeRecordId`로 `GET /api/v1/hike-records/{hikeRecordId}`를 호출합니다.
@@ -121,7 +129,7 @@ TERRAIN_CACHE_MAX_AGE=PT1H
 
 ### 코스별 사진 스팟 (#99)
 
-`GET /api/v1/community/courses/{courseId}/photo-spots`는 로그인 세션과 양의 정수 코스 ID를 받습니다.
+`GET /api/v1/community/mountains/{mountainId}/courses/{courseId}/photo-spots`는 로그인 세션과 산·코스 ID를 받습니다.
 `spot_course.user_spot_id → spot_course.course_id`가 요청 코스와 일치하는 `PHOTO_SPOT` 사용자 스팟만
 반환합니다. 응답은 기존 스팟 목록 형식이며 API 유형은 `PHOTO_SPOT`, 대상 종류는
 `USER_SPOT`입니다. 스팟 ID 오름차순으로 반환하고 삭제·숨김·등록 산행 미연결 스팟은 제외합니다.
@@ -138,15 +146,17 @@ TERRAIN_CACHE_MAX_AGE=PT1H
 등산 종료 시 `POST /api/v1/hike-records/{hikeRecordId}/finish`를 호출해 진행 중 기록을 `COMPLETED`로 변경합니다. 이 기록이 아래 후기 작성 자격에 사용됩니다.
 
 - `GET /api/v1/mountains`: 홈과 커뮤니티에서 공통으로 사용할 산과 지도 표시 좌표를 조회합니다.
-- `GET /api/v1/community/mountains/{mountainId}/courses`: 산에 속한 코스, 거리, 경로 좌표와 후기 수를 조회합니다.
+- `GET /api/v1/community/mountains/{mountainId}/courses-list`: 산에 속한 코스, 거리, 경로 좌표와 후기 수를 조회합니다.
 - `GET /api/v1/community/mountains/{mountainId}/spots`: 지도 영역의 공식 시설과 사용자 스팟을 함께 조회합니다. `west`, `south`, `east`, `north`가 필수이며 `type`으로 종류를 선택할 수 있습니다.
-- `GET /api/v1/community/mountains/{mountainId}/spots/map`: 지도 이동 시 현재 화면 영역·유형 조건으로 마커 표시 필드만 조회합니다. 후기·사진 집계는 포함하지 않습니다.
-- `GET /api/v1/community/mountains/{mountainId}/spots/list`: 선택한 산 전체의 공식 시설·사용자 스팟을 `size`(기본 20, 최대 20)개씩 조회합니다. `type` 필터와 응답의 `nextCursor`를 다음 요청의 `cursor`에 전달합니다. 커서는 산·필터에 묶여 있어 다른 조건에 재사용할 수 없습니다.
-- `GET /api/v1/community/mountains/{mountainId}/spots/{targetType}/{targetId}`: 스팟 상세·투표·후기·사진 집계와 최신 후기 3개·사진 첫 11개를 조회합니다.
-- `GET /api/v1/community/mountains/{mountainId}/preview`: 산 후기 요약, 최신 후기 3개, 사진 첫 11개를 한 번에 조회합니다.
-- `GET /api/v1/community/courses/{courseId}/preview`: 코스 최신 후기 3개와 사진 첫 11개를 한 번에 조회합니다.
+- `GET /api/v1/community/mountains/{mountainId}/spots/map`: 지도 이동 시 현재 화면 영역·유형 조건으로 전체 스팟의 마커 표시 필드만 조회합니다. 후기·사진 집계는 포함하지 않습니다.
+- `GET /api/v1/courses/{courseId}/spots/map`: 코스에 연결된 공식 시설·사용자 스팟의 지도 마커를 조회합니다. `type`으로 종류를 선택할 수 있으며 지도 경계 좌표는 받지 않습니다. 후기·사진·투표 정보는 포함하지 않습니다.
+- `GET /api/v1/courses/{courseId}/spots-list`: 같은 코스 연결·숨김 조건으로 공식 시설·사용자 스팟을 조회하고, 상세 목록에 필요한 경로까지 거리(공식 시설), 사진 수, 후기 수와 지도 좌표를 반환합니다.
+- `GET /api/v1/community/mountains/{mountainId}/spots-list`: 선택한 산 전체의 공식 시설·사용자 스팟을 `size`(기본 20, 최대 20)개씩 조회합니다. 기본 정렬은 최신 후기가 등록된 순서이며, `type` 필터와 응답의 `nextCursor`를 다음 요청의 `cursor`에 전달합니다. 커서는 산·필터에 묶여 있어 다른 조건에 재사용할 수 없습니다.
+- `GET /api/v1/community/mountains/{mountainId}/spots/{targetType}/{targetId}/detail`: 스팟 상세·투표·후기·사진 집계와 최신 후기 3개·사진 첫 11개를 조회합니다.
+- `GET /api/v1/community/mountains/{mountainId}/detail`: 산 후기 요약, 최신 후기 3개, 사진 첫 11개를 한 번에 조회합니다.
+- `GET /api/v1/community/mountains/{mountainId}/courses/{courseId}/detail`: 코스 최신 후기 3개와 사진 첫 11개를 한 번에 조회합니다.
 - `GET /api/v1/community/mountains/{mountainId}/reviews`: 산 후기를 조회합니다.
-- `GET /api/v1/community/courses/{courseId}/reviews`: 코스 후기를 조회합니다.
+- `GET /api/v1/community/mountains/{mountainId}/courses/{courseId}/reviews`: 코스 후기를 조회합니다.
 - `GET /api/v1/community/mountains/{mountainId}/spots/{targetType}/{targetId}/reviews`: 스팟 후기를 조회합니다.
 
 후기 목록은 `limit`(기본 20, 최대 100)과 `offset`(기본 0)으로 나눠 조회할 수 있습니다. 커뮤니티 화면은 상세 미리보기에서 최신 3개, 전체 후기 화면에서 20개씩 조회합니다.
@@ -164,7 +174,7 @@ TERRAIN_CACHE_MAX_AGE=PT1H
 - `POST /api/v1/community/photos/upload-url`: 본인이 작성한 후기 또는 사용자 스팟에 사진을 올릴 R2 presigned PUT URL을 발급합니다.
 - `POST /api/v1/community/photos`: R2 업로드 완료 후 사진 메타데이터를 확정합니다.
 - `GET /api/v1/community/mountains/{mountainId}/photos`: 산 후기 사진을 조회합니다.
-- `GET /api/v1/community/courses/{courseId}/photos`: 코스 후기 사진을 조회합니다.
+- `GET /api/v1/community/mountains/{mountainId}/courses/{courseId}/photos`: 코스 후기 사진을 조회합니다.
 - `GET /api/v1/community/mountains/{mountainId}/spots/{targetType}/{targetId}/photos`: 스팟 직접 사진과 후기 사진을 조회합니다.
 - 사진 목록은 `limit`(최대 100)과 `offset`을 지정해 나눠 조회할 수 있습니다. 두 값을 생략하면 기존과 같이 전체를 반환합니다. 커뮤니티 사진첩은 10개씩 추가로 불러옵니다.
 - `GET /api/v1/community/photos/{photoId}`: 사진 상세를 조회합니다.
