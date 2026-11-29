@@ -202,4 +202,10 @@ class FlywayMigrationDefinitionTest {
                 .contains("ALTER TABLE hike_record")
                 .contains("ADD COLUMN last_position_recorded_at TIMESTAMPTZ");
     }
+
+    @Test
+    void 스무_번째_마이그레이션은_쓰지_않는_시설_제보_테이블을_삭제한다() throws IOException {
+        assertThat(readMigration("db/migration/V20__drop_unused_facility_report.sql"))
+                .contains("DROP TABLE IF EXISTS facility_report");
+    }
 }
