@@ -80,11 +80,13 @@ export function RecordsView() {
             {[top, top / 2, 0].map(value => <li key={value}>{value}</li>)}
           </ol>
           <ol className="hike-records__bars">
+            {/* 막대에 마우스를 올리거나 포커스하면 km가 뜬다. 최댓값 막대는 색만 진하게. */}
             {buckets.map((bucket, index) => <li key={bucket.label} className={index === peak ? "hike-records__bar--peak" : undefined}
-              aria-label={`${bucket.label} ${bucket.km} km`}>
+              tabIndex={bucket.km > 0 ? 0 : undefined} aria-label={`${bucket.label} ${bucket.km} km`}>
               <span className="hike-records__bar-area">
-                {index === peak && <em>{bucket.km < 10 ? bucket.km.toFixed(1) : Math.round(bucket.km)} km</em>}
-                <span className="hike-records__bar" style={{ height: `${top ? bucket.km / top * 100 : 0}%` }} />
+                <span className="hike-records__bar" style={{ height: `${top ? bucket.km / top * 100 : 0}%` }}>
+                  {bucket.km > 0 && <em aria-hidden="true">{bucket.km < 10 ? bucket.km.toFixed(1) : Math.round(bucket.km)} km</em>}
+                </span>
               </span>
               <span className="hike-records__bar-label">{bucket.label}</span>
             </li>)}
