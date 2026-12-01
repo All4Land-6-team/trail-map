@@ -3,7 +3,6 @@ import { LngLatBounds, type FilterSpecification, type GeoJSONSource, type GeoJSO
 import BaseMap from "./BaseMap";
 import { MapAction, type MapDimension } from "./MapAction";
 import { MapRecenterCompassAction } from "./MapRecenterCompassAction";
-import { MapCompassAction } from "./MapCompassAction";
 import { MapLayerAction } from "./MapLayerAction";
 import { supportsTerrain, type TerrainStatus } from "./terrain";
 import type { Course } from "../../types/course";
@@ -381,7 +380,6 @@ export function CourseRouteMap({ courses, selected, enhanced = false, onPreviewS
       {extraMapAction}
     </div>
     <div className="course-map__location af-map-tool-stack">
-      <MapCompassAction />
       <MapRecenterCompassAction key={selected?.id ?? "no-course"} map={map} onRecenter={recenter}
         recenterLabel={variant === "list" ? "현재 위치로 이동" : undefined} />
     </div>

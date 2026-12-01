@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { MapLibreMap } from "maplibre-gl";
 import { Chip } from "../../../components/common/Chip";
 import { BottomNavigation, TopBar, type BottomDestination } from "../../../components/layout";
-import { BaseMap, MapAction, MapCompassAction, MapLayerAction, SpotMarker, type MapRoute } from "../../../components/map";
+import { BaseMap, MapAction, MapLayerAction, MapRecenterCompassAction, SpotMarker, type MapRoute } from "../../../components/map";
 
 type HikeMapSceneProps = {
   title: string;
@@ -51,8 +51,8 @@ export function HikeMapScene({
       <div className="hike-map-actions af-map-tool-stack">
         <MapLayerAction map={map} />
         <MapAction iconName="3D" defaultDimensionMode="3D" />
-        <MapAction iconName="Locate" />
-        <MapCompassAction />
+        <MapRecenterCompassAction map={map} recenterLabel="코스 전체 보기"
+          onRecenter={() => { map?.fitBounds(bounds, { padding: { top: 145, right: 50, bottom: 255, left: 50 }, duration: 500 }); }} />
       </div>
       <div className="hike-demo-spots" aria-label="코스 주변 시설">
         <SpotMarker kind="photo" className="hike-demo-spot hike-demo-spot--photo-one" />

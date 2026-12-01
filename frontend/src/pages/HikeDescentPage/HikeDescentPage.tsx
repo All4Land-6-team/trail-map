@@ -8,7 +8,7 @@ import { useFinishPastHikeDay } from "../../store/hikeDayEnd";
 import { activeHikeFor } from "../../utils/activeHike";
 import { HikeEndConfirm, HikeProgressPanel, HikeRouteMap, HikeShareSheet, HikeSunsetNotice, SpotFilterChips, SunArc, type SpotFilter } from "../../components/hike";
 import { BottomNavigation, TopBar } from "../../components/layout";
-import { MapAction, MapCompassAction } from "../../components/map";
+import { MapAction, MapRecenterCompassAction } from "../../components/map";
 import { navigate, readHashParams } from "../../hooks/useHashRoute";
 import { useSunTimes } from "../../hooks/useSunTimes";
 import { useHikeControls } from "../HikeActivePage/useHikeControls";
@@ -66,11 +66,10 @@ export function HikeDescentPage() {
         <div className="hike-map-page__tools">
           <MapAction iconName="3D" dimensionMode={dimension} onDimensionModeChange={setDimension}
             aria-label={dimension === "3D" ? "2D 지도로 전환" : "3D 지도로 전환"} />
-          <MapAction aria-label="현재 위치로 이동" onClick={() => setRecenterKey(key => key + 1)} />
+          <MapRecenterCompassAction recenterLabel="현재 위치로 이동" onRecenter={() => setRecenterKey(key => key + 1)} />
           <MapAction iconName={alertsOn ? "Bell" : "BellOff"} aria-pressed={alertsOn}
             aria-label={alertsOn ? "일몰 알림 끄기" : "일몰 알림 켜기"} onClick={() => setHikeAlerts(!alertsOn)} />
           <MapAction variant="brand" aria-label="공유" onClick={() => setOverlay("share")} />
-          <MapCompassAction />
         </div>
         <div className="hike-active-page__sun">
           <SunArc sun={sun} variant="compact" />
