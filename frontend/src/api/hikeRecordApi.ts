@@ -1,6 +1,7 @@
 import { apiBaseUrl } from "./hikeScheduleApi.ts";
 import { authHeaders } from "../store/authStore.ts";
 import type { LngLat } from "../types/hike";
+import type { RecordSummary } from "../utils/hikeRecordStats.ts";
 
 // 등산 기록 API (/api/v1/hike-records, 이슈 #76·#78). 시작 → 위치 기록 → 하산 → 종료.
 
@@ -101,6 +102,16 @@ function toRecord(record: HikeRecordBody): HikeRecord {
 
 export async function startHikeRecord(scheduleId: number) {
   return toRecord(await post("", { scheduleId }));
+}
+
+/** REC-04 내 등산 기록 탭: 종료한 기록 목록(최신순, 이동 경로 없음) */
+export async function fetchCompletedHikeRecords(): Promise<RecordSummary[]> {
+  const list = await request<(RecordSummary & { scheduleId: number; courseId: number; endedAt: string | null })[]>("");
+  return list.map(item => ({
+    hikeRecordId: item.hikeRecordId, scheduleDate: item.scheduleDate, mountainName: item.mountainName,
+    courseName: item.courseName, startedAt: item.startedAt,
+    traveledDistanceMeters: item.traveledDistanceMeters, actualDurationSeconds: item.actualDurationSeconds,
+  }));
 }
 
 /** 진행 중(등산 중·하산 중)인 기록. 없으면 null */

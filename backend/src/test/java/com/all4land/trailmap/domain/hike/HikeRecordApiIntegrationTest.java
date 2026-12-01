@@ -388,6 +388,43 @@ class HikeRecordApiIntegrationTest {
                 .andExpect(jsonPath("$.code").value("HIKE_404_4"));
     }
 
+    @Test
+    void 종료한_기록_목록을_최근_것부터_반환하고_진행_중이나_다른_사용자_기록은_뺀다() throws Exception {
+        long older = completedRecord(userId, "2026-10-04T08:00:00+09:00", 3200.0, 6000);
+        long newer = completedRecord(userId, "2026-10-11T07:30:00+09:00", 4500.0, 7800);
+        completedRecord(otherUserId, "2026-10-12T07:00:00+09:00", 1000.0, 1800);
+        startedRecord(userId);                                            // 진행 중 기록은 목록에 없음
+
+        mockMvc.perform(asUser(userId, get("/v1/hike-records")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].hikeRecordId").value(newer))
+                .andExpect(jsonPath("$.data[0].scheduleDate").value("2026-10-11"))
+                .andExpect(jsonPath("$.data[0].mountainName").value("북한산"))
+                .andExpect(jsonPath("$.data[0].courseName").value("백운대 코스"))
+                .andExpect(jsonPath("$.data[0].traveledDistanceMeters").value(4500.0))
+                .andExpect(jsonPath("$.data[0].actualDurationSeconds").value(7800))
+                .andExpect(jsonPath("$.data[1].hikeRecordId").value(older))
+                .andExpect(jsonPath("$.data[0].traveledPath").doesNotExist());
+    }
+
+    /** 지난 날짜 일정과 종료한 기록을 바로 넣는다(일정 API는 지난 날짜 등록을 막으므로). */
+    private long completedRecord(long requestUserId, String startedAt, double meters, int seconds) {
+        long scheduleId = jdbcTemplate.queryForObject("""
+                INSERT INTO hike_schedule (user_id, course_id, scheduled_starts_at)
+                VALUES (?, ?, ?::timestamptz) RETURNING schedule_id
+                """, Long.class, requestUserId, courseId, startedAt);
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO hike_record
+                    (schedule_id, user_id, course_id, course_version, recorded_course_geometry, started_at, ended_at,
+                     hike_status, traveled_distance_meters, actual_duration_seconds)
+                SELECT ?, ?, course.course_id, course.course_version, course.course_geometry, ?::timestamptz,
+                       ?::timestamptz + make_interval(secs => ?), 'COMPLETED', ?, ?
+                FROM course WHERE course.course_id = ?
+                RETURNING hike_record_id
+                """, Long.class, scheduleId, requestUserId, startedAt, startedAt, seconds, meters, seconds, courseId);
+    }
+
     private long startedRecord(long requestUserId) throws Exception {
         return start(requestUserId, createSchedule(requestUserId, TODAY))
                 .andExpect(status().isCreated())
