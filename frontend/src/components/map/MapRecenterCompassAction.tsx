@@ -23,19 +23,31 @@ type Mode = "away" | "here" | "rotated";
  * ① 기준 위치를 벗어남 → 위치 아이콘. 누르면 정북으로 맞추고 기준 위치로 옮긴다 → ②
  * ② 기준 위치, 북쪽이 위 → 채운(초록) 위치 아이콘. 누르면 다시 기준 위치로 맞춘다.
  * ③ 기준 위치에서 손으로 지도를 돌림 → N 바늘(돌린 각도 반영). 누르면 정북으로 맞춘다 → ②
- * ②·③에서 손으로 지도를 끌면 ①로 돌아간다. 코드로 옮기는 것(등산 내비 따라가기 등)은 벗어난 것으로 보지 않는다.
+ * ②·③에서 손으로 지도를 끌면 ①로 돌아간다. 코드로 옮기거나 돌리는 것(등산 내비가 진행 방향으로 돌리기 등)은
+ * 벗어나거나 돌린 것으로 보지 않는다.
  */
 export function MapRecenterCompassAction({ map: mapProp, onRecenter, recenterLabel = "지도 기준 위치로 돌아가기" }: MapRecenterCompassActionProps) {
   const compass = useSyncExternalStore(compassStore.subscribe, compassStore.get, compassStore.get);
   const map = mapProp === undefined ? compass.map : mapProp;
   const [here, setHere] = useState<{ map: MapLibreMap | null; value: boolean }>({ map, value: false });
+  // 손으로 돌렸는지. 등산 내비처럼 코드가 돌린 지도는 ②(초록)로 둔다.
+  const [handRotated, setHandRotated] = useState<{ map: MapLibreMap | null; value: boolean }>({ map, value: false });
   const [pending, setPending] = useState(false);
   const atBase = here.map === map && here.value;
   const bearing = map ? (compass.map === map ? compass.bearing : map.getBearing()) : 0;
-  const mode: Mode = !atBase ? "away" : isRotated(bearing) ? "rotated" : "here";
+  const rotatedByHand = handRotated.map === map && handRotated.value && isRotated(bearing);
+  const mode: Mode = !atBase ? "away" : rotatedByHand ? "rotated" : "here";
 
   // 이 버튼이 정북 맞춤까지 맡으므로 지도 위 나침반은 숨긴다.
   useEffect(() => compassStore.addSlot(), []);
+
+  // 손으로 돌리면(originalEvent가 있는 회전) 표시해 둔다.
+  useEffect(() => {
+    if (!map) return;
+    const rotate = (event: { originalEvent?: unknown }) => { if (event.originalEvent) setHandRotated({ map, value: true }); };
+    map.on("rotate", rotate);
+    return () => { map.off("rotate", rotate); };
+  }, [map]);
 
   // 손으로 지도를 끌면 ①로. 마우스 오른쪽·Ctrl 끌기(회전)와 두 손가락 회전·확대는 무게중심이 거의 안 움직여 제외된다.
   useEffect(() => {
@@ -93,6 +105,7 @@ export function MapRecenterCompassAction({ map: mapProp, onRecenter, recenterLab
     title={label}
     onClick={async event => {
       if (!map) return;
+      setHandRotated({ map, value: false });
       if (mode === "rotated") {
         resetNorth(map, event.nativeEvent);
         return;
