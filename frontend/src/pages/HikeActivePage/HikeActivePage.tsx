@@ -48,6 +48,13 @@ export function HikeActivePage() {
   const facilities = useHikeFacilities(session, hike);
   const mapSpots = useMemo(() => [...facilities, ...userSpots], [facilities, userSpots]);
   const nearby = useNearbyFacility(session?.currentPosition, facilities);
+  // 근처 시설 알림을 누르면 그 시설을 지도에서 보여 준다. 필터가 가리고 있으면 전체로 바꾼다.
+  const [focusSpot, setFocusSpot] = useState<{ id: string; request: number }>();
+  const openNearby = (id: string) => {
+    const kind = facilities.find(spot => spot.id === id)?.kind;
+    if (filter !== "all" && filter !== kind) setFilter("all");
+    setFocusSpot(previous => ({ id, request: (previous?.request ?? 0) + 1 }));
+  };
   const routeCenter = controls.route[Math.floor(controls.route.length / 2)];
   const sun = useSunTimes(session?.currentPosition ?? routeCenter);
   const finish = () => controls.finish();
@@ -62,7 +69,7 @@ export function HikeActivePage() {
           onMapReady={setMap}
           {...controls.tracking ? { position: session.currentPosition, traveledPath: controls.mapPath } : { currentIndex: hike.currentIndex }}
           progressMeters={controls.progressMeters} stage={session.phase === "downhill" ? "descent" : "ascent"}
-          spots={mapSpots} filter={filter} dimension={dimension} recenterKey={recenterKey} navigation
+          spots={mapSpots} filter={filter} dimension={dimension} recenterKey={recenterKey} focusSpot={focusSpot} navigation
           padding={{ top: 150, bottom: 320, left: 40, right: 72 }}
           label={`${hike.courseName} 등산 경로 지도`} />
         <div className="hike-map-page__top">
@@ -75,13 +82,14 @@ export function HikeActivePage() {
           {/* 일몰 알림은 지도 한가운데를 가리지 않게 필터 바로 아래에 둔다 */}
           <HikeSunsetNotice sun={sun} />
           {/* 코스 시설 접근 알림: 휴대폰 안에서 거리만 계산해 통신이 끊겨도 동작한다 */}
-          {nearby && <NearbyAlert className="hike-map-page__nearby" title={nearby.title} detail={nearby.detail} onClose={nearby.dismiss} />}
+          {nearby && <NearbyAlert className="hike-map-page__nearby" title={nearby.title} detail={nearby.detail} onClose={nearby.dismiss}
+            onOpen={() => openNearby(nearby.id)} />}
         </div>
         <div className="hike-map-page__tools">
           <MapLayerAction map={map} />
           <MapAction iconName="3D" dimensionMode={dimension} onDimensionModeChange={setDimension}
             aria-label={dimension === "3D" ? "2D 지도로 전환" : "3D 지도로 전환"} />
-          <MapRecenterCompassAction map={map} recenterLabel="현재 위치로 이동" onRecenter={() => setRecenterKey(key => key + 1)} />
+          <MapRecenterCompassAction key={focusSpot?.request ?? 0} map={map} recenterLabel="현재 위치로 이동" onRecenter={() => setRecenterKey(key => key + 1)} />
           <MapAction iconName={alertsOn ? "Bell" : "BellOff"} aria-pressed={alertsOn}
             aria-label={alertsOn ? "일몰 알림 끄기" : "일몰 알림 켜기"} onClick={() => setHikeAlerts(!alertsOn)} />
           <MapAction variant="brand" aria-label="공유" onClick={() => setOverlay("share")} />

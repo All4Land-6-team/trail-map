@@ -44,6 +44,11 @@ export type HikeRouteMapProps = {
   dimension?: "2D" | "3D";
   /** 값이 바뀔 때마다 현재 위치(없으면 경로 전체)로 지도를 맞춘다 */
   recenterKey?: number;
+  /**
+   * request가 바뀔 때마다 그 시설과 현재 위치가 함께 보이게 지도를 옮기고 시설 마커를 잠시 강조한다 (근처 시설 알림을 누름).
+   * 내비 따라가기는 멈춘다. recenterKey로 다시 따라간다.
+   */
+  focusSpot?: { id: string; request: number };
   /** 지도 위 상단바·시트에 가리지 않도록 경로 둘레에 둘 여백 */
   padding?: PaddingOptions;
   /**
@@ -59,6 +64,12 @@ export type HikeRouteMapProps = {
 };
 
 const GPS_SOURCE_ID = "hike-gps-path";
+/** 근처 시설을 보여 줄 때 너무 가까이 붙지 않게 하는 최대 확대 수준과 마커 강조 시간 */
+const FOCUS_MAX_ZOOM = 18;
+const FOCUS_HIGHLIGHT_MS = 4000;
+const FOCUS_MAX_PITCH = 45;
+const FOCUS_TOP_PADDING = 210;
+const FOCUS_BOTTOM_EXTRA = 130;
 const NAV_AHEAD_SOURCE_ID = "hike-nav-ahead";
 const NAV_AHEAD_CASING_ID = "hike-nav-ahead-casing";
 /** 차량 내비처럼 현재 위치 뒤에서 낮게 깔려 앞을 길게 보는 각도. MapLibre 기본 최대(60°)보다 커서 최대 기울기를 올린다. */
@@ -131,7 +142,7 @@ function prefersReducedMotion() {
  */
 export function HikeRouteMap({
   route, label, onMapReady, mountainName, peak = route[route.length - 1], currentIndex, position, traveledPath = NO_PATH, alwaysShowTraveledPath = false, traveledKm,
-  progressMeters, stage = "ascent", spots = NO_SPOTS, filter = "all", dimension = "2D", recenterKey = 0,
+  progressMeters, stage = "ascent", spots = NO_SPOTS, filter = "all", dimension = "2D", recenterKey = 0, focusSpot,
   padding = DEFAULT_PADDING, navigation = false, interactive = true, endpointLabels = false,
 }: HikeRouteMapProps) {
   const endpointNames = typeof endpointLabels === "object" ? endpointLabels : { start: "출발", finish: "도착" };
@@ -458,6 +469,38 @@ export function HikeRouteMap({
     else fitRoute(map, 400);
   }, [recenterKey, map, fitRoute, followCamera]);
 
+  // 근처 시설 알림을 누르면: 현재 위치와 시설을 함께 보여 주고, 따라가기를 멈추고, 마커를 잠시 강조한다.
+  const [focusedSpotId, setFocusedSpotId] = useState<string>();
+  const spotsRef = useRef(spots);
+  useEffect(() => { spotsRef.current = spots; }, [spots]);
+  const focusRequest = focusSpot?.request ?? 0;
+  const focusId = focusSpot?.id;
+  useEffect(() => {
+    if (!map || !focusRequest || !focusId) return;
+    const spot = spotsRef.current.find(item => item.id === focusId);
+    if (!spot) return;
+    setFollowing(false);
+    // 위쪽은 상단바·필터·알림 카드 아래까지, 아래쪽은 시트가 실제로 가리는 높이와 일출·일몰 표시만큼 비운다.
+    const covered = sheetInset(shellRef.current) || (paddingRef.current.bottom ?? 0);
+    const padding = { top: FOCUS_TOP_PADDING, bottom: covered + FOCUS_BOTTOM_EXTRA, left: 50, right: 80 };
+    const container = map.getContainer();
+    const available = Math.min(container.clientWidth - (padding.left ?? 0) - (padding.right ?? 0),
+      container.clientHeight - (padding.top ?? 0) - (padding.bottom ?? 0));
+    const here = currentRef.current;
+    const camera = here ? cameraForTwoPoints(here, spot.position, available, FOCUS_MAX_ZOOM) : { center: spot.position, zoom: FOCUS_MAX_ZOOM };
+    // 내비처럼 많이 기울인 지도에서는 가까운 두 지점이 겹쳐 보여 기울기를 낮춘다.
+    map.easeTo({ ...camera, padding, pitch: Math.min(map.getPitch(), FOCUS_MAX_PITCH),
+      duration: prefersReducedMotion() ? 0 : 600, essential: true });
+    setFocusedSpotId(spot.id);
+    const node = nodes.spots.get(spot.id);
+    if (node) node.style.zIndex = "5";
+    const timer = window.setTimeout(() => {
+      setFocusedSpotId(undefined);
+      if (node) node.style.zIndex = "";
+    }, FOCUS_HIGHLIGHT_MS);
+    return () => { window.clearTimeout(timer); if (node) node.style.zIndex = ""; };
+  }, [map, focusRequest, focusId, nodes]);
+
   const visibleSpots = spots.filter(spot => filter === "all" || spot.kind === filter);
 
   return <div ref={shellRef} className="hike-route-map">
@@ -466,7 +509,8 @@ export function HikeRouteMap({
       terrainMode={terrainEnabled ? dimension : undefined} terrainCameraManaged={navigationActive}
       onTerrainStatusChange={handleTerrainStatus} />
     {visibleSpots.map(spot => createPortal(
-      <SpotMarker kind={spot.kind} source={spot.source} aria-label={spot.name} />, nodes.spots.get(spot.id)!, spot.id))}
+      <SpotMarker kind={spot.kind} source={spot.source} aria-label={spot.name}
+        className={spot.id === focusedSpotId ? "hike-route-map__spot--focus" : undefined} />, nodes.spots.get(spot.id)!, spot.id))}
     {endpointLabels ? <>
       {createPortal(<div className="course-route-endpoint course-route-endpoint--start" aria-label={endpointNames.start}>
         <span className="course-route-endpoint__symbol" /><span className="course-route-endpoint__label">{endpointNames.start}</span></div>, nodes.start)}

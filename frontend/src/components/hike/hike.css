@@ -103,3 +103,12 @@
 .hike-nav-arrow__halo { position: absolute; inset: 0; border-radius: 50%; background: rgb(25 118 91 / .18); }
 .hike-nav-arrow__icon { position: absolute; inset: 6px; width: 32px; height: 32px; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .35)); }
 .hike-nav-arrow__icon path { fill: #19765b; stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
+
+/* 근처 시설 알림을 눌러 보여 주는 시설: 크게 키우고 초록 고리를 퍼뜨린다 */
+.hike-route-map__spot--focus { position: relative; transform: scale(1.35); transition: transform .2s ease; }
+.hike-route-map__spot--focus::after {
+  content: ""; position: absolute; inset: -4px; border: 3px solid var(--af-green); border-radius: 50%;
+  animation: hike-spot-focus-ring 1.1s ease-out infinite; pointer-events: none;
+}
+@keyframes hike-spot-focus-ring { from { opacity: .9; transform: scale(.9); } to { opacity: 0; transform: scale(1.8); } }
+@media (prefers-reduced-motion: reduce) { .hike-route-map__spot--focus::after { animation: none; opacity: .9; } }
