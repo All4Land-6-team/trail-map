@@ -83,7 +83,7 @@ export function RecordsView() {
             {buckets.map((bucket, index) => <li key={bucket.label} className={index === peak ? "hike-records__bar--peak" : undefined}
               aria-label={`${bucket.label} ${bucket.km} km`}>
               <span className="hike-records__bar-area">
-                {index === peak && <em>{Math.round(bucket.km)} km</em>}
+                {index === peak && <em>{bucket.km < 10 ? bucket.km.toFixed(1) : Math.round(bucket.km)} km</em>}
                 <span className="hike-records__bar" style={{ height: `${top ? bucket.km / top * 100 : 0}%` }} />
               </span>
               <span className="hike-records__bar-label">{bucket.label}</span>

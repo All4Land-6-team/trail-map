@@ -389,11 +389,16 @@ class HikeRecordApiIntegrationTest {
     }
 
     @Test
-    void 종료한_기록_목록을_최근_것부터_반환하고_진행_중이나_다른_사용자_기록은_뺀다() throws Exception {
+    void 종료한_기록_목록을_최근_것부터_반환하고_진행_중_다른_사용자_일정이_지워진_기록은_뺀다() throws Exception {
         long older = completedRecord(userId, "2026-10-04T08:00:00+09:00", 3200.0, 6000);
         long newer = completedRecord(userId, "2026-10-11T07:30:00+09:00", 4500.0, 7800);
         completedRecord(otherUserId, "2026-10-12T07:00:00+09:00", 1000.0, 1800);
         startedRecord(userId);                                            // 진행 중 기록은 목록에 없음
+        long deletedSchedule = completedRecord(userId, "2026-10-08T07:00:00+09:00", 2000.0, 3600);
+        jdbcTemplate.update("""
+                UPDATE hike_schedule SET deleted_at = now()
+                WHERE schedule_id = (SELECT schedule_id FROM hike_record WHERE hike_record_id = ?)
+                """, deletedSchedule);                                 // 일정이 지워진 기록은 상세를 열 수 없어 뺀다
 
         mockMvc.perform(asUser(userId, get("/v1/hike-records")))
                 .andExpect(status().isOk())

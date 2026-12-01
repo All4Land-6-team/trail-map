@@ -140,7 +140,10 @@ public class HikeRecordRepository {
     }
 
     /** 사용자의 진행 중(등산 중·하산 중) 기록. uq_hike_record_active_user로 최대 1개다. */
-    /** 내 등산 기록 탭(REC-04): 종료한 기록을 최근에 시작한 것부터. 이동 경로는 읽지 않는다. */
+    /**
+     * 내 등산 기록 탭(REC-04): 종료한 기록을 최근에 시작한 것부터. 이동 경로는 읽지 않는다.
+     * 일정이 지워진 기록은 캘린더·기록 상세(일정 날짜로 찾음)에서 열 수 없으므로 뺀다.
+     */
     public List<HikeRecordSummaryResponse> findCompletedSummaries(Long userId) {
         return jdbcTemplate.query("""
                 SELECT r.hike_record_id, r.schedule_id,
@@ -152,6 +155,7 @@ public class HikeRecordRepository {
                 JOIN course c ON c.course_id = r.course_id
                 JOIN mountain m ON m.mountain_id = c.mountain_id
                 WHERE r.user_id = :userId AND r.hike_status = 'COMPLETED' AND r.deleted_at IS NULL
+                  AND s.deleted_at IS NULL
                 ORDER BY r.started_at DESC, r.hike_record_id DESC
                 """, new MapSqlParameterSource("userId", userId), (rs, rowNumber) -> new HikeRecordSummaryResponse(
                 rs.getLong("hike_record_id"),
