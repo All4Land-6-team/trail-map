@@ -33,14 +33,26 @@
 .home-search__field .af-search-field__input { font-size: 16px; font-weight: 400; }
 .home-search__field .af-search-field__action { width: 26px; }
 .home-today-notice {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 13px;
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 11px 14px 11px 12px;
   border: 1px solid var(--af-line); border-radius: 14px; color: var(--af-ink); background: #fff;
   box-shadow: 0 4px 14px rgba(23, 71, 54, .06); text-align: left; cursor: pointer;
 }
-.home-today-notice__icon { display: grid; flex: none; width: 26px; height: 26px; place-items: center; border-radius: 50%; color: #b06428; background: #fff4e8; font-weight: 700; }
-.home-today-notice__copy { display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; }
+/* 달력 모양 「오늘」: 위쪽 고리 두 개 */
+.home-today-notice__icon {
+  position: relative; display: grid; flex: none; width: 32px; height: 32px; place-items: center; margin-top: 2px;
+  border-radius: 7px; color: #175a47; background: #e3efe2; font: 700 11px/1 "Noto Sans KR", sans-serif; letter-spacing: -.04em;
+}
+.home-today-notice__icon::before, .home-today-notice__icon::after {
+  content: ""; position: absolute; top: -3px; width: 2px; height: 7px; border-radius: 1px; background: #175a47;
+}
+.home-today-notice__icon::before { left: 9px; }
+.home-today-notice__icon::after { right: 9px; }
+.home-today-notice__copy { display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; }
 .home-today-notice__copy > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-today-notice__detail { color: #617b6c; }
+.home-today-notice__title { color: var(--af-ink); font: 700 13px/19px "Noto Sans KR", sans-serif; letter-spacing: -.02em; }
+.home-today-notice__detail { color: #8a9b90; font: 400 11px/16px "Noto Sans KR", sans-serif; letter-spacing: -.02em; }
+.home-today-notice__detail strong { color: #4f6a5b; font-weight: 700; }
+.home-today-notice > svg { flex: none; color: #4f6a5b; }
 .home-today-notice:focus-visible, .home-explore-sheet__recent-links button:focus-visible { outline: 2px solid var(--af-green); outline-offset: 2px; }
 .home-explore-sheet {
   position: absolute; z-index: 2; right: 0; bottom: var(--home-nav-height); left: 0; height: var(--map-sheet-height, 165px); overflow: hidden;
