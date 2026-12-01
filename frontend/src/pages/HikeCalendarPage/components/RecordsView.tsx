@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchCompletedHikeRecords } from "../../../api/hikeRecordApi";
 import { Icon } from "../../../components/common/Icon";
-import { navigate } from "../../../hooks/useHashRoute";
+import { navigate, readHashParams } from "../../../hooks/useHashRoute";
 import { formatDuration } from "../../../utils/hikeFormat";
 import {
   activeAverage, averageLabel, chartBuckets, chartTitle, chartTop, formatTotalTime, PERIOD_LABELS, periodTitle, periodTotals,
@@ -10,6 +10,12 @@ import {
 import { hikePaths } from "../../hikeRoutes";
 
 const PERIODS: RecordPeriod[] = ["week", "month", "year", "all"];
+
+/** 기록 상세에서 돌아오면 그때 보던 기간(`?period=`)으로 연다. 없으면 년. */
+function initialPeriod(): RecordPeriod {
+  const value = readHashParams().get("period");
+  return PERIODS.find(period => period === value) ?? "year";
+}
 
 /** 10월 11일 */
 function formatRecordDate(scheduleDate: string) {
@@ -27,7 +33,7 @@ type LoadState = { status: "loading" } | { status: "error" } | { status: "ready"
 
 /** REC-04 내 등산 「기록」 탭: 기간별 합계 · 산행 거리 막대그래프 · 최근 등산 기록 */
 export function RecordsView() {
-  const [period, setPeriod] = useState<RecordPeriod>("year");
+  const [period, setPeriod] = useState<RecordPeriod>(initialPeriod);
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [now] = useState(() => new Date());
@@ -100,7 +106,7 @@ export function RecordsView() {
           : inPeriod.length === 0 ? <p className="hike-records__empty">이 기간에 마친 등산이 없어요.</p>
             : <ul>
               {inPeriod.map(record => <li key={record.hikeRecordId}>
-                <button type="button" className="hike-records__card" onClick={() => navigate(hikePaths.record(record.scheduleDate))}>
+                <button type="button" className="hike-records__card" onClick={() => navigate(hikePaths.record(record.scheduleDate, { period }))}>
                   <span className="hike-records__card-copy">
                     <span className="hike-records__card-date">{formatRecordDate(record.scheduleDate)}</span>
                     <span className="hike-records__card-title">{record.mountainName} · {record.courseName}</span>
