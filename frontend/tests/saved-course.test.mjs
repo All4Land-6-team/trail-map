@@ -64,3 +64,58 @@ test("앱을 열면 서버 목록으로 채우고, 예시 코스 담기는 그�
   assert.deepEqual(store.getSavedCourseIds(), ["db-7", "db-3", "bukhansan-baegundae"]);
   assert.equal(store.getSavedCourse("db-3")?.name, "백운대 코스");
 });
+
+test("뒤늦은 로그인 목록은 성공한 담기·빼기를 되돌리지 않고 다른 코스는 가져온다", async () => {
+  await store.setCourseSaved("db-3", true, course("db-3"));
+  const started = Promise.withResolvers();
+  const previousList = Promise.withResolvers();
+  reply = (url, init) => {
+    if (init.method === "PUT" || init.method === "DELETE") return ok(null);
+    started.resolve();
+    return previousList.promise;
+  };
+  const sync = store.syncSavedCoursesFromServer();
+  await started.promise;
+  assert.equal(await store.setCourseSaved("db-4", true, course("db-4")), true);
+  assert.equal(await store.setCourseSaved("db-3", false), true);
+  previousList.resolve(ok([3, 7].map(courseId => ({ courseId, mountainId: 1, mountainKey: null }))));
+  await sync;
+  assert.deepEqual(store.getSavedCourseIds(), ["db-7", "db-4"]);
+  assert.equal(store.getSavedCourse("db-4")?.id, "db-4");
+  assert.equal(store.getSavedCourse("db-3"), undefined);
+});
+
+test("담는 중 목록이 먼저 도착하거나 다시 눌러도 실제 저장 결과가 상태를 결정한다", async () => {
+  const started = Promise.withResolvers();
+  const save = Promise.withResolvers();
+  reply = (url, init) => {
+    if (init.method !== "PUT") return ok([]);
+    started.resolve();
+    return save.promise;
+  };
+  const request = store.setCourseSaved("db-3", true, course("db-3"));
+  await started.promise;
+  await store.syncSavedCoursesFromServer();
+  assert.equal(await store.setCourseSaved("db-3", false), false);
+  assert.deepEqual(store.getSavedCourseIds(), ["db-3"]);
+  save.resolve(ok(null));
+  assert.equal(await request, true);
+  assert.deepEqual(calls.map(call => call.method), ["PUT", "GET"]);
+});
+
+test("로그아웃 전 요청 실패가 새 계정이 담은 코스에 영향을 주지 않는다", async () => {
+  const started = Promise.withResolvers();
+  const oldSave = Promise.withResolvers();
+  reply = () => { started.resolve(); return oldSave.promise; };
+  const old = store.setCourseSaved("db-3", true, course("db-3"));
+  await started.promise;
+  const authSession = auth.getAuthSession();
+  auth.clearAuthSession();
+  store.clearSavedCourses();
+  auth.saveAuthSession({ ...authSession, user: { ...authSession.user, userId: 6 } });
+  reply = () => ok(null);
+  await store.setCourseSaved("db-3", true, course("db-3"));
+  oldSave.resolve(new Response("이전 계정 요청 실패", { status: 500 }));
+  assert.equal(await old, false);
+  assert.deepEqual(store.getSavedCourseIds(), ["db-3"]);
+});

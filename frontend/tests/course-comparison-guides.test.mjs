@@ -208,11 +208,11 @@ test('공식 안내와 분석 응답의 현재 코스 ID·산·버전이 다르�
 
 test('분석 API 오류에도 공식 시간·안내 구간과 비교 막대를 유지하고 링크·확인일은 숨긴다', () => {
   const html = render(ready()), card = timeCard(html);
-  for (const text of ['1시간 30분', '2시간 40분', '1시간', '왕복 시간이 아니에요', '공식 안내 시작']) {
+  for (const text of ['1시간 30분', '2시간 40분', '1시간', '공식 안내 시작']) {
     assert.ok(card.includes(text), text);
   }
   assert.equal((card.match(/class="cart-metric-track"/g) ?? []).length, 3);
-  assert.doesNotMatch(card, /<a\b|vcursId=|확인 2026-11-01/);
+  assert.doesNotMatch(card, /<a\b|vcursId=|확인 2026-11-01|왕복 시간이 아니에요/);
   for (const color of colors) assert.ok(card.includes(color));
   assert.match(html, /분석을 불러오지 못/);
   assert.doesNotMatch(card, /9999|예상 시간 비교|>0분</);
@@ -243,8 +243,8 @@ test('안내가 없으면 분석의 예상 시간이나 예시 시간으로 대�
   const state = { status: 'success', courses: selected().map(course => ({ id: course.id, status: 'missing', message: '공식 안내 시간 정보가 없어요.' })) };
   const card = timeCard(render(state, values));
   assert.doesNotMatch(card, /cart-metric-track|>10분<|9999|국립공원공단 코스 안내 ↗/);
-  assert.match(card, /공식 안내 시간 정보가 없어요/);
-  assert.match(card, /공식 안내 다시 불러오기/);
+  assert.match(card, />—</);
+  assert.doesNotMatch(card, /공식 안내 시간 정보가 없어요|공식 안내 다시 불러오기/);
 });
 
 test('공식 안내 일부 실패는 성공한 코스의 시간을 유지하며 링크 없이 재시도를 제공한다', () => {
@@ -261,7 +261,7 @@ test('공식 안내 일부 실패는 성공한 코스의 시간을 유지하며 
 test('로딩·미연결·전체 오류에서는 예시 시간을 숨기고 안내 상태를 표시한다', () => {
   for (const [state, message] of [
     [{ status: 'loading' }, '공식 안내 시간을 불러오는 중이에요.'],
-    [{ status: 'unavailable', message: '공식 안내 미연결' }, '공식 안내 미연결'],
+    [{ status: 'unavailable', message: '공식 안내 미연결' }, '—'],
     [{ status: 'error', message: '공식 안내 조회 오류' }, '공식 안내 조회 오류'],
   ]) {
     const card = timeCard(render(state));

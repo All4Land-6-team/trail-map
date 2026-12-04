@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo } from "react";
 import type { BottomDestination } from "../../components/layout";
 import { useSavedCourseIds } from "../../store/courseSelectionStore";
+import { getAuthSession } from "../../store/authStore";
 import { leaveCart, navigate } from "../../hooks/useHashRoute";
 import { cartCourseDetailPath } from "../../routes/courseDetailRoutes";
 import { getSavedCartCourses } from "./catalog";
@@ -16,12 +17,15 @@ import "./cart.css";
 
 const CourseCompareScreen = lazy(() => import("./components/CourseCompareScreen").then(({ CourseCompareScreen: Screen }) => ({ default: Screen })));
 const ComparisonMetricsScreen = lazy(() => import("./components/ComparisonMetricsScreen").then(({ ComparisonMetricsScreen: Screen }) => ({ default: Screen })));
+// 상세에서 뒤로 오면 CartPage가 다시 마운트되므로, 같은 계정·비교표 주소의 위치만 한 번 복원한다.
+let comparisonReturn: { path: string; userId: number | undefined; scrollTop: number } | null = null;
 
 // 지도↔비교표 이동 동안 같은 요청·분석 ID를 유지한다. 코스 선택을 바꾸면 hook이 이전 요청을 취소한다.
-function ConnectedComparison({ courses, metrics, onBack, onViewMetrics, onCourseDetail, onKeepCart,
+function ConnectedComparison({ courses, metrics, onBack, onViewMetrics, onCourseDetail, takeReturnScroll, onKeepCart,
   onNavigate, plannedHikes, onPlanHike }: {
   courses: readonly CartCourse[]; metrics: boolean; onBack: () => void; onViewMetrics: () => void;
-  onCourseDetail: (id: string) => void; onKeepCart: () => void; onNavigate: (destination: BottomDestination) => void;
+  onCourseDetail: (id: string, scrollTop: number) => void; takeReturnScroll: () => number | null;
+  onKeepCart: () => void; onNavigate: (destination: BottomDestination) => void;
   plannedHikes: readonly PlannedHike[]; onPlanHike: PlanHike;
 }) {
   const { state, retry } = useCourseComparison(courses);
@@ -30,7 +34,7 @@ function ConnectedComparison({ courses, metrics, onBack, onViewMetrics, onCourse
   const common = { courses, analysisCourses, analysisState: state, onRetry: retry, onNavigate, onBack };
   return <Suspense fallback={<main aria-busy="true">비교 화면을 불러오는 중이에요</main>}>
     {metrics ? <ComparisonMetricsScreen {...common} guideState={guideState} onRetryGuides={retryGuides}
-      onCourseDetail={onCourseDetail} onKeepCart={onKeepCart}
+      onCourseDetail={onCourseDetail} takeReturnScroll={takeReturnScroll} onKeepCart={onKeepCart}
       plannedHikes={plannedHikes} onPlanHike={onPlanHike} />
       : <CourseCompareScreen {...common} onViewMetrics={onViewMetrics} />}
   </Suspense>;
@@ -92,7 +96,15 @@ export function CartPage({ route, onNavigateOutsideCart, plannedHikes, onPlanHik
   if (path === "cart/compare" || path === "cart/metrics") return <ConnectedComparison
     courses={selected} metrics={path === "cart/metrics"}
     onBack={() => navigate(path === "cart/metrics" ? comparePath : selectionPath)}
-    onViewMetrics={() => navigate(metricsPath)} onCourseDetail={id => detail(id, "metrics")}
+    onViewMetrics={() => navigate(metricsPath)} onCourseDetail={(id, scrollTop) => {
+      comparisonReturn = { path: metricsPath, userId: getAuthSession()?.user.userId, scrollTop };
+      detail(id, "metrics");
+    }}
+    takeReturnScroll={() => {
+      const saved = comparisonReturn;
+      comparisonReturn = null;
+      return saved?.path === metricsPath && saved.userId === getAuthSession()?.user.userId ? saved.scrollTop : null;
+    }}
     onKeepCart={() => navigate("cart")} onNavigate={nav} plannedHikes={plannedHikes} onPlanHike={onPlanHike} />;
   return home;
 }

@@ -140,12 +140,13 @@ export function CourseDetailPage({ mountainId, courseId, view = DEFAULT_VIEW, ha
     if (next === visibility) notify("고도 또는 경사도 중 하나는 선택해 주세요.");
     else setVisibility(next);
   }
-  function save() {
+  async function save() {
     if (!data) return;
-    // 화면은 바로 바뀌고 계정에 저장한다. 저장하지 못하면 되돌리고 알린다.
-    setCourseSaved(courseId, !saved, data.course)
-      .catch(() => notify(saved ? "장바구니에서 빼지 못했어요. 다시 시도해 주세요." : "장바구니에 담지 못했어요. 다시 시도해 주세요."));
-    notify(saved ? "장바구니에서 뺐어요." : "장바구니에 담았어요.");
+    try {
+      if (await setCourseSaved(courseId, !saved, data.course)) notify(saved ? "장바구니에서 뺐어요." : "장바구니에 담았어요.");
+    } catch {
+      notify(saved ? "장바구니에서 빼지 못했어요. 다시 시도해 주세요." : "장바구니에 담지 못했어요. 다시 시도해 주세요.");
+    }
   }
   function schedule() {
     if (!data || !canScheduleCourse(data.course)) return;

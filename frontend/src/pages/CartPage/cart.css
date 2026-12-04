@@ -191,12 +191,11 @@
 .cart-metrics-scroll::-webkit-scrollbar { display: none; }
 .cart-schedule-sheet .af-bottom-sheet__content { scrollbar-width: none; }
 .cart-schedule-sheet .af-bottom-sheet__content::-webkit-scrollbar { display: none; }
-.cart-metrics-screen .cart-metrics-eyebrow { display: block; color: #526d60; }
 .cart-metric-course-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 10px 0 20px;
+  margin: 0 0 20px;
   padding: 0;
   list-style: none;
 }
@@ -284,8 +283,7 @@
   border-top: 1px solid #e1e9df;
   background: #fff;
 }
-.cart-metrics-actions > p { color: #526d60; }
-.cart-metrics-actions > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+.cart-metrics-actions > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .cart-metrics-actions .af-button { min-width: 0; min-height: 44px; padding-inline: 8px; }
 .cart-metrics-screen > .cart-bottom-nav { position: static; height: auto; min-height: calc(72px + env(safe-area-inset-bottom)); flex: none; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 .cart-metrics-screen .af-bottom-nav__item { height: auto; min-height: 43px; }
