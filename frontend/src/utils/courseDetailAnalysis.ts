@@ -1,6 +1,7 @@
 import type { Course } from '../types/course.ts';
-import type { CourseAnalysisState } from '../types/courseAnalysis.ts';
+import type { CourseAnalysis, CourseAnalysisState } from '../types/courseAnalysis.ts';
 import type { CourseProfileSample } from '../types/courseDetail.ts';
+import { nearestProfileIndex } from './courseProfile.ts';
 
 /** 실제 경로 API의 선은 분석과 독립적으로 유지한다. 예시 좌표로 보충하지 않는다. */
 export function detailAnalysisView(course: Course | null, state: CourseAnalysisState) {
@@ -60,8 +61,16 @@ export function courseProfileAxes(samples: readonly CourseProfileSample[], slope
 }
 
 export type SlopeSection = { startKm: number; endKm: number; slopePercent: number };
+export type SteepProfilePath = { id: number; coordinates: CourseProfileSample['coordinate'][]; section: SlopeSection };
+export type ProfileSelection = {
+  index: number;
+  sample: CourseProfileSample;
+  slopeSection: SlopeSection | null;
+  activeSteepSection: SlopeSection | null;
+};
+export const PROFILE_SLOPE_WINDOW_METERS = 100;
 
-/** 같은 50m 요약에서 급경사 기준을 충족한 최대 세 구간. 동률은 출발점에 가까운 순서다. */
+/** 화면에 그리는 경사 요약에서 기준을 충족한 최대 세 구간. 동률은 출발점에 가까운 순서다. */
 export function topSteepProfileSections(sections: readonly SlopeSection[], threshold: number | null): SlopeSection[] {
   if (threshold === null || !Number.isFinite(threshold) || threshold <= 0) return [];
   return sections.filter(section => Number.isFinite(section.startKm) && Number.isFinite(section.endKm)
@@ -106,16 +115,73 @@ export function summarizeProfileSlope(samples: readonly CourseProfileSample[], i
   return sections;
 }
 
-/** 선택한 원본 위치가 속한 표시 구간. 경계에서는 바로 앞 구간(선택 샘플의 경사 방향)을 쓴다. */
+/** 인접 경계에서는 시작하는 구간을 선택하되 마지막 끝점과 결측 직전 유효 끝점도 포함한다. */
 export function profileSlopeSectionAt(sections: readonly SlopeSection[], distanceKm: number): SlopeSection | null {
+  if (!Number.isFinite(distanceKm)) return null;
   let low = 0, high = sections.length;
   while (low < high) {
     const middle = (low + high) >>> 1;
-    if (sections[middle].endKm < distanceKm) low = middle + 1;
+    if (sections[middle].startKm <= distanceKm) low = middle + 1;
     else high = middle;
   }
-  const section = sections[low];
-  return section && section.startKm <= distanceKm ? section : null;
+  const section = sections[low - 1];
+  return section && distanceKm <= section.endKm ? section : null;
+}
+
+export function courseProfilePlot(samples: readonly CourseProfileSample[], threshold: number | null) {
+  const slopeSections = summarizeProfileSlope(samples, PROFILE_SLOPE_WINDOW_METERS);
+  return { slopeSections, highlightedSections: topSteepProfileSections(slopeSections, threshold) };
+}
+
+/** 지도에서 누른 구간의 중앙이나 구간 경계를 원본 프로필의 인접 좌표 사이에서 찾는다. */
+export function profileSampleAtDistance(samples: readonly CourseProfileSample[], km: number): CourseProfileSample | null {
+  if (!Number.isFinite(km)) return null;
+  const index = nearestProfileIndex(samples, km);
+  const nearest = samples[index];
+  if (!nearest) return null;
+  if (nearest.distanceKm === km) return nearest;
+  const endIndex = index + (nearest.distanceKm < km ? 1 : 0);
+  const before = samples[endIndex - 1], after = samples[endIndex];
+  if (!before || !after || after.distanceKm <= before.distanceKm) return null;
+  const t = (km - before.distanceKm) / (after.distanceKm - before.distanceKm);
+  return {
+    distanceKm: km,
+    coordinate: [before.coordinate[0] + t * (after.coordinate[0] - before.coordinate[0]),
+      before.coordinate[1] + t * (after.coordinate[1] - before.coordinate[1])],
+    elevationMeters: before.elevationMeters === null || after.elevationMeters === null ? null
+      : before.elevationMeters + t * (after.elevationMeters - before.elevationMeters),
+    slopePercent: after.slopePercent,
+  };
+}
+
+export function selectCourseProfile(samples: readonly CourseProfileSample[], index: number,
+  plot: ReturnType<typeof courseProfilePlot>, selected: boolean, km?: number): ProfileSelection | null {
+  const sample = (km === undefined ? null : profileSampleAtDistance(samples, km)) ?? samples[index];
+  if (!sample) return null;
+  const slopeSection = sample.elevationMeters === null ? null : profileSlopeSectionAt(plot.slopeSections, sample.distanceKm);
+  const activeSteepSection = selected && slopeSection && plot.highlightedSections.includes(slopeSection) ? slopeSection : null;
+  return { index, sample, slopeSection, activeSteepSection };
+}
+
+/** 경로와 분석을 각각 가져오므로 둘 다 같은 실제 코스의 현재 버전인지 확인한다. */
+export function profileMatchesCourseRoute(course: Course | null, analysis: CourseAnalysis | null) {
+  return !!course?.routeSource && !!analysis && analysis.analysisId !== null
+    && analysis.sourceKind !== 'development'
+    && (analysis.qualityStatus === 'AVAILABLE' || analysis.qualityStatus === 'PARTIAL')
+    && course.backendCourseId === analysis.courseId && course.analysisReference?.mountainId === analysis.mountainId
+    && course.courseVersion === analysis.currentCourseVersion && analysis.currentCourseVersion === analysis.analyzedCourseVersion;
+}
+
+/** 그래프에 쓰는 거리 경계로 LineString을 자르고 그 사이 원본 굴곡 좌표는 그대로 넣는다. */
+export function steepProfilePaths(samples: readonly CourseProfileSample[], sections: readonly SlopeSection[]): SteepProfilePath[] {
+  return sections.flatMap((section, id) => {
+    const start = profileSampleAtDistance(samples, section.startKm);
+    const end = profileSampleAtDistance(samples, section.endKm);
+    if (!start || !end || start.elevationMeters === null || end.elevationMeters === null) return [];
+    const middle = samples.filter(point => point.distanceKm > section.startKm && point.distanceKm < section.endKm);
+    if (middle.some(point => point.elevationMeters === null || point.slopePercent === null)) return [];
+    return [{ id, section, coordinates: [start.coordinate, ...middle.map(point => point.coordinate), end.coordinate] }];
+  });
 }
 
 export function profileSlopeDirection(value: number | null | undefined) {
