@@ -38,6 +38,12 @@ export function useResizableMapSheet({ kind, navigationSelector, label, trackSet
     cancelFrame();
     setSettledHeight(apply(next));
   }, [apply, cancelFrame]);
+  const ensureInitialHeight = useCallback(() => {
+    if (drag.current || (height.current ?? limits.current.initial) >= limits.current.initial) return;
+    previewSession.current.invalidate();
+    customized.current = true;
+    settle(limits.current.initial);
+  }, [settle]);
   const beginPreview = useCallback(() => {
     // Do not interrupt a sheet gesture that already belongs to the user.
     if (drag.current || !previewSession.current.begin(height.current ?? limits.current.initial, customized.current)) return;
@@ -112,6 +118,7 @@ export function useResizableMapSheet({ kind, navigationSelector, label, trackSet
     // Opt-in only: a gesture updates camera padding once it settles, never per drag frame.
     mapBottomInset: trackSettledInset ? settledHeight : layout.initial,
     previewControls,
+    ensureInitialHeight,
     handleProps: {
       role: "separator", tabIndex: 0, "data-map-sheet-handle": "",
       "aria-label": label, "aria-orientation": "horizontal" as const,

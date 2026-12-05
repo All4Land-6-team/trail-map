@@ -13,6 +13,7 @@ import { useEnhancedCourseRoute, reducedRouteMotion } from "./useEnhancedCourseR
 import { useCourseRoutePreview } from "./useCourseRoutePreview";
 import { recoverRouteTerrain, spotFocusZoom } from "./routeMapCamera";
 import { isFoodSpot } from "../../utils/courseProfile.ts";
+import type { SteepProfilePath } from "../../utils/courseDetailAnalysis";
 import { checkLocation } from "../../hooks/useLocationPermission";
 import { fetchOsmFoodPois, foodPoiLayerIds, foodPoiSources, nearestOsmFoodPois, toOsmFoodPoi, type OsmFoodPoi } from "./osmFoodPoi";
 import "./course-route-map.css";
@@ -26,6 +27,8 @@ const SOURCE = "discovery-course-routes";
 const ROUTE_LAYER = "discovery-course-lines";
 const ACTIVE_OUTLINE = "discovery-active-outline";
 const ACTIVE_ROUTE = "discovery-active-route";
+const STEEP_SOURCE = "detail-steep-profile";
+const STEEP_LAYER = "detail-steep-profile-line";
 export type CourseRouteMapProps = {
   courses: readonly Course[];
   enhanced?: boolean;
@@ -39,6 +42,9 @@ export type CourseRouteMapProps = {
   onNotify: (message: string) => void;
   variant?: "list" | "detail";
   profileSample?: CourseProfileSample | null;
+  steepSections?: readonly SteepProfilePath[];
+  activeSteepId?: number;
+  onSteepSectionSelect?: (id: number) => void;
   summitCoordinate?: [number, number] | null;
   summitLabel?: string;
   dataLabel?: string | null;
@@ -55,6 +61,7 @@ export type CourseRouteMapProps = {
 };
 
 export function CourseRouteMap({ courses, selected, enhanced = false, onPreviewStart, onPreviewEnd, mountainId, center, mapBottomInset = 0, onSelect, onNotify, variant = "list", profileSample,
+  steepSections, activeSteepId, onSteepSectionSelect,
   summitCoordinate, summitLabel = "정상", dataLabel, spots, spotVisibility, selectedSpotId, focusSpotId, showSpotLabels = false, extraMapAction, onSpotSelect,
   osmFoodEnabled = false, onOsmFoodSelect, selectedOsmFood }: CourseRouteMapProps) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
@@ -155,6 +162,50 @@ export function CourseRouteMap({ courses, selected, enhanced = false, onPreviewS
     map.on("click", ROUTE_LAYER, selectRoute);
     return () => { map.off("click", ROUTE_LAYER, selectRoute); };
   }, [map, onSelect]);
+
+  useEffect(() => {
+    if (!map || variant !== "detail") return;
+    const data: GeoJSONSourceSpecification["data"] = { type: "FeatureCollection", features: (steepSections ?? []).map(path => ({
+      type: "Feature", properties: { sectionId: path.id, courseId: selected?.id ?? "", active: path.id === activeSteepId },
+      geometry: { type: "LineString", coordinates: path.coordinates },
+    })) };
+    let applied: GeoJSONSource | undefined;
+    const update = () => {
+      if (!map.getLayer(ACTIVE_ROUTE)) return;
+      let source = map.getSource<GeoJSONSource>(STEEP_SOURCE);
+      if (!source) {
+        if (!data.features.length || !map.isStyleLoaded()) return;
+        map.addSource(STEEP_SOURCE, { type: "geojson", data });
+        source = map.getSource<GeoJSONSource>(STEEP_SOURCE);
+      } else if (source !== applied) source.setData(data);
+      applied = source;
+      if (!map.getLayer(STEEP_LAYER)) map.addLayer({
+        id: STEEP_LAYER, type: "line", source: STEEP_SOURCE,
+        layout: { "line-cap": "butt", "line-join": "round" },
+        paint: { "line-color": ["case", ["==", ["get", "active"], true], "#9f381b", "#d96932"],
+          "line-width": ["case", ["==", ["get", "active"], true], 9, 7] },
+      });
+    };
+    map.on("idle", update);
+    update();
+    return () => { map.off("idle", update); };
+  }, [map, variant, steepSections, activeSteepId, selected?.id]);
+
+  useEffect(() => {
+    if (!map || !steepSections?.length || !onSteepSectionSelect) return;
+    const layers = [STEEP_LAYER];
+    const selectSteep = (event: MapLayerMouseEvent) => {
+      if (!map.getLayer(STEEP_LAYER)) return;
+      const { point: { x, y } } = event;
+      const feature = map.queryRenderedFeatures(event.point, { layers })[0]
+        ?? map.queryRenderedFeatures([[x - 7, y - 7], [x + 7, y + 7]], { layers })[0];
+      const id = feature?.properties.sectionId;
+      if (feature?.properties.courseId === selected?.id && typeof id === "number"
+        && steepSections.some(path => path.id === id)) onSteepSectionSelect(id);
+    };
+    map.on("click", selectSteep);
+    return () => { map.off("click", selectSteep); };
+  }, [map, steepSections, onSteepSectionSelect, selected?.id]);
 
   useEffect(() => {
     if (!map || !osmFoodEnabled || !onOsmFoodSelect) return;
@@ -289,6 +340,7 @@ export function CourseRouteMap({ courses, selected, enhanced = false, onPreviewS
   };
 
   return <div className={`course-map course-map--${variant}`} data-selected-course={selected?.id ?? ""} data-map-mode={dimension} data-route-ready={routesReady}
+    data-steep-section-count={steepSections?.length} data-active-steep-section={activeSteepId}
     data-spots-visible={spotVisibility === undefined ? undefined : spotVisibility}
     style={{ "--course-map-bottom-inset": `${mapBottomInset}px` } as CSSProperties}
     data-route-count={courses.length} data-route-coordinate-count={courses.reduce((total, course) => total + course.routeCoordinates.length, 0)}

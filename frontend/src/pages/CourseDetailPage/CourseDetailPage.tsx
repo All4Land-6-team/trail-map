@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/common/Button";
 import { Icon } from "../../components/common/Icon";
 import { BottomNavigation, TabBar, TopBar, type BottomDestination } from "../../components/layout";
@@ -16,8 +16,9 @@ import { homePaths, navigateFromHome } from "../../routes/homeRoutes";
 import { setCourseSaved, useSavedCourseIds } from "../../store/courseSelectionStore";
 import type { CourseRequest } from "../../types/course";
 import type { CourseDetailView, CourseFacilitiesState, CourseFoodPlace, CourseSpot, CourseSpotRequest, ProfileVisibility } from "../../types/courseDetail";
-import { courseSpotAction, isFoodSpot, selectCourseSpots, toggleProfileMetric } from "../../utils/courseProfile";
-import { detailAnalysisView, detailRouteLabel } from "../../utils/courseDetailAnalysis";
+import { courseSpotAction, isFoodSpot, nearestProfileIndex, selectCourseSpots, toggleProfileMetric } from "../../utils/courseProfile";
+import { courseProfilePlot, detailAnalysisView, detailRouteLabel, profileMatchesCourseRoute, selectCourseProfile, steepProfilePaths } from "../../utils/courseDetailAnalysis";
+import { steepSlopeThreshold } from "../../utils/courseComparison";
 import { useCourseAnalysis } from "./hooks/useCourseAnalysis";
 import { CourseAnalysis } from "./components/CourseAnalysis";
 import { CourseSpots } from "./components/CourseSpots";
@@ -47,10 +48,10 @@ export function CourseDetailPage({ mountainId, courseId, view = DEFAULT_VIEW, ha
   const request = { mountainId, courseId };
   const returnTo = readHashParams().get("returnTo");
   const { state, toast, notify, retry } = useCourseDetail(request);
-  const { rootRef, mapBottomInset, handleProps } = useDetailSheet();
+  const { rootRef, mapBottomInset, handleProps, ensureInitialHeight } = useDetailSheet();
   const tabsRef = useRef<HTMLDivElement>(null);
   const [visibility, setVisibility] = useState<ProfileVisibility>({ elevation: true, slope: true });
-  const [selection, setSelection] = useState<{ key: string; index: number } | null>(null);
+  const [selection, setSelection] = useState<{ key: string; index: number; distanceKm?: number } | null>(null);
   const [communityCourse, setCommunityCourse] = useState<CommunityCourseDto | null>(null);
   const [communityReviews, setCommunityReviews] = useState<CommunityReviewDto[]>([]);
   const [osmFoodSelection, setOsmFoodSelection] = useState<{ courseKey: string; spot: CourseFoodPlace & { courseId: string } } | null>(null);
@@ -86,7 +87,13 @@ export function CourseDetailPage({ mountainId, courseId, view = DEFAULT_VIEW, ha
   const { state: analysisState, retry: retryAnalysis } = useCourseAnalysis(data?.course ?? null);
   const analysisView = useMemo(() => detailAnalysisView(data?.course ?? null, analysisState), [data, analysisState]);
   const { samples } = analysisView;
-  const selectionKey = JSON.stringify([mountainId, courseId, analysisView.analysis?.analysisId]);
+  const selectionKey = JSON.stringify([mountainId, courseId, data?.course.courseVersion, analysisView.analysis?.analysisId]);
+  const threshold = steepSlopeThreshold(analysisView.analysis);
+  const plot = useMemo(() => courseProfilePlot(samples, threshold), [samples, threshold]);
+  const matchesRoute = profileMatchesCourseRoute(data?.course ?? null, analysisView.analysis);
+  const mapLinked = !data?.course.routeSource || matchesRoute;
+  const linkedSections = useMemo(() => matchesRoute && view.tab === "analysis"
+    ? steepProfilePaths(samples, plot.highlightedSections) : [], [matchesRoute, view.tab, samples, plot.highlightedSections]);
   const reviewExcerpts: CommunityReview[] = communityReviews.map(review => ({
     id: String(review.reviewId), kind: "course" as const, targetId: String(review.targetId), content: review.content,
     photos: review.photoUrls, rating: review.rating ?? undefined, author: review.author, createdAt: review.createdAt,
@@ -103,8 +110,19 @@ export function CourseDetailPage({ mountainId, courseId, view = DEFAULT_VIEW, ha
     : selectCourseSpots(allSpots, view.category), [allSpots, osmFoodSpot, view.category]);
   const summitCoordinate = useMemo(() => samples.reduce<(typeof samples)[number] | null>((highest, point) =>
     point.elevationMeters !== null && (!highest || point.elevationMeters > highest.elevationMeters!) ? point : highest, null)?.coordinate, [samples]);
-  const selectedIndex = samples.length ? Math.max(0, Math.min(selection?.key === selectionKey ? selection.index : 0, samples.length - 1)) : -1;
-  const sample = samples[selectedIndex] ?? null;
+  const currentSelection = selection?.key === selectionKey ? selection : null;
+  const profileSelection = selectCourseProfile(samples, currentSelection?.index ?? 0, plot, currentSelection !== null, currentSelection?.distanceKm);
+  const activeSteepId = linkedSections.find(path => path.section === profileSelection?.activeSteepSection)?.id;
+  const selectMapSection = useCallback((id: number) => {
+    const path = linkedSections.find(item => item.id === id);
+    if (!path) return;
+    const distanceKm = (path.section.startKm + path.section.endKm) / 2;
+    setSelection({ key: selectionKey, index: nearestProfileIndex(samples, distanceKm), distanceKm });
+    ensureInitialHeight();
+    const content = rootRef.current?.querySelector<HTMLElement>(".course-detail-sheet .af-bottom-sheet__content");
+    const profile = content?.querySelector<HTMLElement>(".course-analysis__profile");
+    if (content && profile) content.scrollTop += profile.getBoundingClientRect().top - content.getBoundingClientRect().top;
+  }, [linkedSections, samples, selectionKey, rootRef, ensureInitialHeight]);
   const back = onBack ?? (() => navigateFromHome(coursePaths.list(mountainId, courseId)));
 
   useEffect(() => {
@@ -186,9 +204,10 @@ export function CourseDetailPage({ mountainId, courseId, view = DEFAULT_VIEW, ha
         <CourseRouteMap variant="detail" courses={courses} selected={mapCourse} mountainId={request.mountainId}
           mapBottomInset={mapBottomInset}
           center={data.course.routeCoordinates[0]}
-          onSelect={() => {}} onNotify={notify} summitCoordinate={summitCoordinate} summitLabel="최고 고도"
+          onSelect={() => {}} onNotify={notify} summitCoordinate={mapLinked ? summitCoordinate : null} summitLabel="최고 고도"
           dataLabel={detailRouteLabel(data.course, analysisState, analysisView)}
-          profileSample={view.tab === "analysis" ? sample : null}
+          profileSample={view.tab === "analysis" && mapLinked ? profileSelection?.sample : null}
+          steepSections={linkedSections} activeSteepId={activeSteepId} onSteepSectionSelect={selectMapSection}
           spots={view.tab === "spots" && view.category !== "food" ? spots : undefined}
           selectedSpotId={view.category === "food" ? osmFoodSpot?.id : view.spotId}
           focusSpotId={view.category === "food" ? undefined : view.spotId} showSpotLabels={view.category !== "all"}
@@ -212,7 +231,7 @@ export function CourseDetailPage({ mountainId, courseId, view = DEFAULT_VIEW, ha
             onValueChange={tab => changeView({ ...view, tab: tab === "spots" ? "spots" : "analysis" })} />
         </div>} content={view.tab === "analysis"
           ? <CourseAnalysis data={data} analysisState={analysisState} analysisView={analysisView} onRetryAnalysis={retryAnalysis}
-            reviews={reviewExcerpts} reviewTotal={reviewTotal} visibility={visibility} selectedIndex={selectedIndex}
+            reviews={reviewExcerpts} reviewTotal={reviewTotal} visibility={visibility} plot={plot} selection={profileSelection} mapLinked={mapLinked}
             onSelect={index => setSelection({ key: selectionKey, index })} onToggle={toggleMetric} onReviewsOpen={onReviewsOpen ? () => onReviewsOpen(request) : undefined} />
           : <CourseSpots control={control} spots={spots} category={view.category}
             selectedId={view.category === "food" ? osmFoodSpot?.id : view.spotId}

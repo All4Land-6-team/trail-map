@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { courseAnalysisUrl, loadCourseAnalysis, parseCourseAnalysisProfile } from '../src/api/courseAnalysis.ts';
 import { detailAnalysisView, detailRouteLabel, courseProfileAxes, formatProfileValue,
-  summarizeProfileSlope, profileSlopeSectionAt, profileSlopeDirection, topSteepProfileSections } from '../src/utils/courseDetailAnalysis.ts';
+  summarizeProfileSlope, profileSlopeSectionAt, profileSlopeDirection, topSteepProfileSections,
+  courseProfilePlot, steepProfilePaths, selectCourseProfile, profileMatchesCourseRoute } from '../src/utils/courseDetailAnalysis.ts';
 import { developmentAnalysisReference } from '../src/utils/courseComparison.ts';
 import { analysis, noAnalysis, profile, envelope, fullCoverageAnalysis, fullCoverageProfile } from './fixtures/course-analysis.mjs';
 
@@ -218,10 +219,10 @@ test('같은 50m 구간 안의 결측도 잇거나 0으로 채우지 않고 유�
   assert.equal(profileSlopeSectionAt(sections, .05), null);
 });
 
-test('선택 경계는 직전 구간이고 0·음수·결측의 방향과 원본 축을 구분한다', () => {
+test('선택 경계는 화면에서 새로 시작하는 구간이고 0·음수·결측의 방향과 원본 축을 구분한다', () => {
   const samples = slopePoints([[0, null], [50, 5], [100, -10]]);
   const sections = summarizeProfileSlope(samples);
-  assert.equal(profileSlopeSectionAt(sections, .05), sections[0]);
+  assert.equal(profileSlopeSectionAt(sections, .05), sections[1]);
   assert.equal(profileSlopeSectionAt(sections, .05001), sections[1]);
   assert.equal(profileSlopeSectionAt([], 0), null);
   assert.deepEqual([null, NaN, 0, -20, 20].map(profileSlopeDirection), ['경사 정보 없음', '경사 정보 없음', '평지', '내리막', '오르막']);
@@ -229,6 +230,46 @@ test('선택 경계는 직전 구간이고 0·음수·결측의 방향과 원본
   assert.ok(courseProfileAxes(samples).slopeMax > 1000);
   const summaryAxes = courseProfileAxes(samples, [5, -10]);
   assert.ok(summaryAxes.slopeMax < 1000 && summaryAxes.slopeMin < -10);
+});
+
+test('표시용 100m 평균으로 고른 띠와 지도 구간은 끝점과 굴곡을 공유하고 지도 선택은 같은 평균을 읽는다', () => {
+  const samples = slopePoints([[0, null], [50, 5], [125, 31], [150, 43], [225, 39], [260, -40]]);
+  samples.forEach((point, i) => { point.coordinate = [127 + i * .001, 37 + i % 2 * .001]; });
+  const original = structuredClone(samples);
+  const plot = courseProfilePlot(samples, 20);
+  assert.deepEqual(plot.slopeSections.map(s => [s.startKm, s.endKm]), [[0, .1], [.1, .2], [.2, .26]]);
+  const [path] = steepProfilePaths(samples, plot.highlightedSections);
+  assert.equal(path.section, plot.slopeSections[1]);
+  assert.deepEqual(path.coordinates.slice(1, -1), [samples[2].coordinate, samples[3].coordinate]);
+  const selected = selectCourseProfile(samples, 3, plot, true, .15);
+  assert.equal(selected.activeSteepSection, path.section);
+  near(selected.slopeSection.slopePercent, 38);
+  assert.deepEqual(selected.sample.coordinate, samples[3].coordinate);
+  const noRawPoint = slopePoints([[0, null], [250, 38]]);
+  noRawPoint[1].coordinate = [127.005, 37];
+  const sparsePlot = courseProfilePlot(noRawPoint, 20);
+  const interpolated = selectCourseProfile(noRawPoint, 1, sparsePlot, true, .15);
+  assert.equal(interpolated.activeSteepSection, sparsePlot.slopeSections[1]);
+  near(interpolated.sample.coordinate[0], 127.003);
+  assert.deepEqual(samples, original);
+});
+
+test('지도 강조는 결측을 건너지 않고 분석 시점과 현재 코스 버전이 같은 실제 경로에만 연결한다', () => {
+  const samples = slopePoints([[0, null], [50, 35], [100, null], [120, null], [200, -30]]);
+  samples[2].elevationMeters = null;
+  const plot = courseProfilePlot(samples, 20);
+  assert.deepEqual(steepProfilePaths(samples, plot.highlightedSections).map(({ section }) =>
+    [section.startKm, section.endKm]), [[0, .05], [.12, .2]]);
+  assert.equal(selectCourseProfile(samples, 2, plot, true).slopeSection, null);
+  const actual = { ...course, id: 'db-2', routeSource: {}, courseVersion: 1, analysisReference: { ...reference, courseId: 2 } };
+  const valid = analysis(2, { sourceKind: 'unknown' });
+  assert.equal(profileMatchesCourseRoute(actual, valid), true);
+  for (const different of [{ currentCourseVersion: 2 }, { analyzedCourseVersion: 2 }, { mountainId: 3 },
+    { courseId: 3 }, { qualityStatus: 'OUTDATED' }, { sourceKind: 'development' }]) {
+    assert.equal(profileMatchesCourseRoute(actual, { ...valid, ...different }), false);
+  }
+  assert.equal(profileMatchesCourseRoute({ ...actual, courseVersion: 2 }, valid), false);
+  assert.equal(profileMatchesCourseRoute({ ...actual, routeSource: undefined }, valid), false);
 });
 
 test('첫 샘플·전체 결측·길이 0·무효 값은 평균 경사를 만들지 않으며 큰 프로필도 처리한다', () => {
