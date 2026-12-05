@@ -48,15 +48,16 @@ test('상세의 급경사 비중은 등급만 표시하고 첨부된 설명과 �
   assert.doesNotMatch(html, /급경사 12\.3%|12\.34567%|분석 상태 ·|현재 코스 v|급경사 비율은/);
 });
 
-function renderMetrics(thresholds, ratios = [0, 12.34567, null]) {
+function renderMetrics(thresholds, ratios = [0, 12.34567, null], gains = [789, 215.5, null], profileError = null) {
   const courses = cartCatalog.slice(0, 3);
   const analysisCourses = courses.map((course, index) => {
     const value = analysis(index + 1);
     value.settings.steepSlopeThresholdPercent = thresholds[index];
     value.settings.steepSlopeMethod = 'absolute_slope_gte_distance_weighted';
     value.metrics.steepSectionRatioPercent = ratios[index];
+    value.metrics.elevationGainMeters = gains[index];
     return { id: course.id, name: course.name, shortName: course.shortName, color: course.color,
-      development: false, analysis: value, profile: null, profileError: null };
+      development: false, analysis: value, profile: null, profileError: index === 0 ? profileError : null };
   });
   return renderToStaticMarkup(createElement(ComparisonMetricsScreen, {
     courses, analysisCourses, analysisState: { status: 'success', data: { mountainName: '북한산' } },
@@ -71,7 +72,7 @@ test('비교표의 급경사 카드는 등급만 표시하고 퍼센트·숫자�
   assert.equal((card.match(/data-steep-grade="하"/g) ?? []).length, 2);
   assert.match(card, /data-steep-grade="—"/);
   assert.doesNotMatch(card, /%|cart-metric-track|30|60/);
-  assert.equal((html.match(/class="cart-metric-track"/g) ?? []).length, 3);
+  assert.equal((html.match(/class="cart-metric-track"/g) ?? []).length, 5);
 });
 
 test('두세 코스의 상중하 경계와 결측을 독립적으로 표시하고 기준이 다르면 등급 비교를 만들지 않는다', () => {
@@ -82,13 +83,14 @@ test('두세 코스의 상중하 경계와 결측을 독립적으로 표시하�
   assert.doesNotMatch(incompatible, /data-steep-grade="[상중하]"/);
 });
 
-test('상세는 50m 평균·원본 전환과 방향·퍼센트·결측 해석을 제공하며 원본 선택 값을 보존한다', () => {
+test('상세의 경사 안내는 제거하되 기존 프로필 표시와 원본 선택 값은 유지한다', () => {
   const value = analysis(), stored = profile(value).data;
   value.settings.steepSlopeThresholdPercent = 30;
   value.settings.steepSlopeMethod = 'absolute_slope_gte_distance_weighted';
   stored.samples[1].slopePercent = -12.3456789;
   const html = render({ status: 'success', data: { analysis: value, profile: stored, profileError: null } }, 1);
-  for (const label of ['50m 평균', '선택 위치 원본 경사', '경사 그래프 읽는 법', '+ 오르막', '− 내리막', '각도 20°와 달라요', '점선 ±30%', '짧은 급경사는 원본으로']) assert.ok(html.includes(label), label);
+  for (const label of ['50m 평균', '선택 위치 원본 경사']) assert.ok(html.includes(label), label);
+  assert.doesNotMatch(html, /경사 그래프 읽는 법|course-profile-guide|course-profile-legend|각도 20°와 달라요/);
   assert.match(html, /aria-pressed="true"[^>]*>50m 평균/);
   assert.match(html, /-12\.3%/);
   assert.match(html, /course-profile-chart--stacked/);
@@ -189,10 +191,18 @@ test('단일 그래프에서도 세로선의 강조 규칙이 같고 강조 구�
   }
 });
 
-test('서로 다른 급경사 기준은 안내하고 비교 막대로 같은 기준처럼 표시하지 않는다', () => {
+test('비교표는 정상 상태의 부가 문구 없이 누적 상승고도를 상세와 같은 단위로 표시한다', () => {
   const html = renderMetrics([20, 30, 20]);
-  assert.match(html, /급경사 기준이 다르거나 확인되지 않은/);
-  assert.equal((html.match(/class="cart-metric-track"/g) ?? []).length, 3);
+  const card = html.match(/<section class="cart-metric-card" aria-label="누적 상승고도 비교">[\s\S]*?<\/section>/)?.[0];
+  assert.ok(card);
+  assert.match(card, /789\.0 m/);
+  assert.match(card, /215\.5 m/);
+  assert.match(card, />—</);
+  assert.doesNotMatch(html, /선택한 3개 코스|왕복 시간이 아니에요|급경사 구간의 비중을|확인되지 않은 값은|확인 필요|이 코스들 중 하나를|분석 상태에서/);
+  assert.match(html, /담기 유지/);
+  assert.match(html, /일정 등록|일정 연동 예정/);
+  assert.equal((html.match(/data-steep-grade="—"/g) ?? []).length, 3);
+  assert.match(renderMetrics([20, 20, 20], undefined, undefined, '프로필 조회 실패'), /일부 고도 프로필을 불러오지 못했어요.*다시 불러오기/);
 });
 
 test('연결된 개발용 코스는 상세 진입 가능하고 비교·상세의 분석 연결은 같으며 시설 ID는 별도다', async () => {

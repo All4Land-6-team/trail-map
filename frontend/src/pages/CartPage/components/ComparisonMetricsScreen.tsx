@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../../components/common/Button";
 import { Typography } from "../../../components/common/Typography";
 import { BottomNavigation, TopBar, type BottomDestination } from "../../../components/layout";
@@ -7,6 +7,7 @@ import { formatAnalysisDistance, formatAnalysisDuration, steepRatioGrade,
 import type { CourseComparisonState } from "../../../types/courseAnalysis";
 import type { CourseGuideComparisonState } from "../../../types/courseGuide";
 import { comparisonGuideView } from "../../../utils/courseGuideComparison";
+import { formatProfileValue } from "../../../utils/courseDetailAnalysis";
 import { ComparisonAnalysisStatus } from "./ComparisonAnalysisStatus";
 import type { CartCourse } from "../types";
 import { ScheduleRegistrationSheet } from "./ScheduleRegistrationSheet";
@@ -20,7 +21,8 @@ type ComparisonMetricsScreenProps = {
   onRetryGuides?: () => void;
   onRetry: () => void;
   onBack: () => void;
-  onCourseDetail: (courseId: string) => void;
+  onCourseDetail: (courseId: string, scrollTop: number) => void;
+  takeReturnScroll?: () => number | null;
   onKeepCart: () => void;
   onNavigate: (destination: BottomDestination) => void;
   plannedHikes: readonly PlannedHike[];
@@ -28,7 +30,7 @@ type ComparisonMetricsScreenProps = {
 };
 
 type Metric = {
-  id: 'distance' | 'duration' | 'steep';
+  id: 'distance' | 'gain' | 'duration' | 'steep';
   label: string;
   getValue: (course: ComparisonCourseView) => number | null;
   formatValue: (course: ComparisonCourseView) => string;
@@ -43,12 +45,19 @@ export function ComparisonMetricsScreen({
   onRetry,
   onBack,
   onCourseDetail,
+  takeReturnScroll,
   onKeepCart,
   onNavigate,
   plannedHikes,
   onPlanHike,
 }: ComparisonMetricsScreenProps) {
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (analysisState.status === 'loading' || guideState.status === 'loading' || !scrollRef.current) return;
+    const top = takeReturnScroll?.();
+    if (top != null && scrollRef.current.scrollTop === 0) scrollRef.current.scrollTop = top;
+  }, [analysisState.status, guideState.status, takeReturnScroll]);
   const schedulableCourses = courses.filter(course => course.scheduleAvailable !== false);
   const mountainName = analysisState.status === 'success' ? analysisState.data.mountainName : courses[0]?.mountain ?? '산';
   const steepThresholds = new Set(analysisCourses.filter(course => course.analysis?.metrics.steepSectionRatioPercent != null)
@@ -59,7 +68,8 @@ export function ComparisonMetricsScreen({
     const view = guideViews.get(course.id);
     return view?.status === 'available' ? view.guide : null;
   };
-  const needsGuideRetry = guideState.status === 'error' || [...guideViews.values()].some(view => view && view.status !== 'available');
+  const needsGuideRetry = guideState.status === 'error'
+    || [...guideViews.values()].some(view => view?.status === 'error' || view?.status === 'outdated');
   const retryGuides = () => {
     if ([...guideViews.values()].some(view => view?.status === 'outdated')) onRetry();
     onRetryGuides?.();
@@ -68,6 +78,9 @@ export function ComparisonMetricsScreen({
     { id: 'distance', label: '거리 비교',
       getValue: course => course.analysis?.metrics.distanceMeters ?? null,
       formatValue: course => formatAnalysisDistance(course.analysis?.metrics.distanceMeters) },
+    { id: 'gain', label: '누적 상승고도 비교',
+      getValue: course => course.analysis?.metrics.elevationGainMeters ?? null,
+      formatValue: course => formatProfileValue(course.analysis?.metrics.elevationGainMeters, 'm') },
     { id: 'duration', label: '공식 안내 시간 비교',
       getValue: course => guideFor(course)?.durationSeconds ?? null,
       formatValue: course => formatAnalysisDuration(guideFor(course)?.durationSeconds) },
@@ -85,10 +98,7 @@ export function ComparisonMetricsScreen({
         className="cart-metrics-topbar"
       />
 
-      <div className="cart-metrics-scroll" role="region" aria-label="코스 비교 내용" tabIndex={0}>
-        <Typography variant="bodySmall" className="cart-metrics-eyebrow">
-          {mountainName} · 선택한 {courses.length}개 코스
-        </Typography>
+      <div ref={scrollRef} className="cart-metrics-scroll" role="region" aria-label="코스 비교 내용" tabIndex={0}>
         <ul className="cart-metric-course-chips" aria-label="비교 코스">
           {analysisCourses.map((course, index) => (
             <li className="cart-metric-course-chip" key={course.id}>
@@ -110,6 +120,8 @@ export function ComparisonMetricsScreen({
                     const value = metric.getValue(course);
                     const guideView = guideViews.get(course.id);
                     const guide = guideView?.status === 'available' ? guideView.guide : null;
+                    const guideMessage = guide?.routeLabel
+                      ?? (guideView?.status === 'error' || guideView?.status === 'outdated' ? guideView.message : null);
                     return (
                       <li className="cart-metric-row" key={course.id}>
                         <span className="cart-metric-identity">
@@ -126,43 +138,30 @@ export function ComparisonMetricsScreen({
                           && <span className="cart-metric-track" aria-hidden="true">
                           <span style={{ width: `${(value / maxValue) * 100}%`, backgroundColor: course.color }} />
                         </span>}
-                        {metric.id === 'duration' && <Typography as="p" variant="bodySmall" className="cart-metric-guide">
-                          {guide ? <>
-                            <span className="cart-metric-guide-route">{guide.routeLabel}</span>
-                          </> : guideView && guideView.status !== 'available' ? guideView.message : null}
+                        {metric.id === 'duration' && guideMessage && <Typography as="p" variant="bodySmall" className="cart-metric-guide">
+                          {guide ? <span className="cart-metric-guide-route">{guideMessage}</span> : guideMessage}
                         </Typography>}
                       </li>
                     );
                   })}
                 </ul>
                 {metric.id === 'duration' && <>
-                  <Typography as="p" variant="bodySmall" className="cart-metrics-note">
-                    공식 안내 구간 기준이며 왕복 시간이 아니에요. 실제 소요 시간은 보행 속도와 휴식 등에 따라 달라질 수 있어요.
-                  </Typography>
                   {guideState.status === 'loading' && <Typography as="p" variant="bodySmall" className="cart-metrics-note" role="status">
                     공식 안내 시간을 불러오는 중이에요.
                   </Typography>}
-                  {(guideState.status === 'unavailable' || guideState.status === 'error')
+                  {guideState.status === 'error'
                     && <Typography as="p" variant="bodySmall" className="cart-metrics-note" role="status">{guideState.message}</Typography>}
                   {needsGuideRetry && onRetryGuides && <button type="button" className="cart-guide-retry" onClick={retryGuides}>공식 안내 다시 불러오기</button>}
-                </>}
-                {metric.id === 'steep' && <>
-                  {differentSteepPolicies && <Typography as="p" variant="bodySmall" className="cart-metrics-note">
-                    급경사 기준이 다르거나 확인되지 않은 코스가 있어 직접 비교하기 어려워요. 분석 상태에서 각 기준을 확인해 주세요.
-                  </Typography>}
-                  <Typography as="p" variant="bodySmall" className="cart-metrics-note">급경사 구간의 비중을 상·중·하로 표시해요.</Typography>
                 </>}
               </section>
             );
           })}
         </div>
-        <Typography as="p" variant="bodySmall" className="cart-metrics-note">
-          확인되지 않은 값은 —로 표시해요.
-        </Typography>
-        <ComparisonAnalysisStatus state={analysisState} courses={analysisCourses} onRetry={onRetry} />
+        <ComparisonAnalysisStatus state={analysisState} courses={analysisCourses} onRetry={onRetry} showDetails={false} />
         <nav className="cart-course-detail-links" aria-label="선택한 코스 상세">
           {courses.map((course) => (
-            <button type="button" key={course.id} onClick={() => onCourseDetail(course.id)} aria-label={`${course.name} 상세 보기`}>
+            <button type="button" key={course.id} onClick={() => onCourseDetail(course.id, scrollRef.current?.scrollTop ?? 0)}
+              aria-label={`${course.name} 상세 보기`}>
               <Typography variant="bodyMedium">{course.shortName}</Typography>
               <Typography variant="controlLabel">상세 보기 <span aria-hidden="true">›</span></Typography>
             </button>
@@ -171,7 +170,6 @@ export function ComparisonMetricsScreen({
       </div>
 
       <section className="cart-metrics-actions" aria-label="코스 비교 작업">
-        <Typography as="p" variant="bodySmall">이 코스들 중 하나를 일정으로 등록할까요?</Typography>
         <div>
           <Button variant="secondary" fullWidth onClick={onKeepCart}>담기 유지</Button>
           <Button fullWidth disabled={!schedulableCourses.length} onClick={() => setScheduleOpen(true)}>
