@@ -130,7 +130,8 @@ export function profileSlopeSectionAt(sections: readonly SlopeSection[], distanc
 
 export function courseProfilePlot(samples: readonly CourseProfileSample[], threshold: number | null) {
   const slopeSections = summarizeProfileSlope(samples, PROFILE_SLOPE_WINDOW_METERS);
-  return { slopeSections, highlightedSections: topSteepProfileSections(slopeSections, threshold) };
+  const steepThreshold = threshold !== null && Number.isFinite(threshold) && threshold > 0 ? threshold : null;
+  return { slopeSections, highlightedSections: topSteepProfileSections(slopeSections, steepThreshold), steepThreshold };
 }
 
 /** 지도에서 누른 구간의 중앙이나 구간 경계를 원본 프로필의 인접 좌표 사이에서 찾는다. */
