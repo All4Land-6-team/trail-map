@@ -131,7 +131,9 @@ export function profileSlopeSectionAt(sections: readonly SlopeSection[], distanc
 export function courseProfilePlot(samples: readonly CourseProfileSample[], threshold: number | null) {
   const slopeSections = summarizeProfileSlope(samples, PROFILE_SLOPE_WINDOW_METERS);
   const steepThreshold = threshold !== null && Number.isFinite(threshold) && threshold > 0 ? threshold : null;
-  return { slopeSections, highlightedSections: topSteepProfileSections(slopeSections, steepThreshold), steepThreshold };
+  const steepBoundaries = steepThreshold === null ? [] : [steepThreshold, -steepThreshold].filter(boundary =>
+    slopeSections.some(({ slopePercent }) => boundary > 0 ? slopePercent >= boundary : slopePercent <= boundary));
+  return { slopeSections, highlightedSections: topSteepProfileSections(slopeSections, steepThreshold), steepBoundaries };
 }
 
 /** 지도에서 누른 구간의 중앙이나 구간 경계를 원본 프로필의 인접 좌표 사이에서 찾는다. */

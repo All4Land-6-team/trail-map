@@ -11,7 +11,7 @@ import { PROFILE_SLOPE_WINDOW_METERS, courseProfileAxes, formatProfileValue, pro
 registerEChartsModules([LineChart, AriaComponent, GridComponent, MarkAreaComponent, MarkLineComponent, VisualMapPiecewiseComponent, SVGRenderer]);
 const GRID = { top: 26, right: 44, bottom: 38, left: 48 };
 const ELEVATION_COLOR = "#19765b", UPHILL_COLOR = "#a75212", DOWNHILL_COLOR = "#286b9b", FLAT_COLOR = "#617b6c";
-const STEEP_BOUNDARY_COLOR = "#b44232";
+const STEEP_BOUNDARY_COLOR = "#a28db4";
 
 type Props = {
   samples: readonly CourseProfileSample[];
@@ -28,8 +28,8 @@ export function CourseProfileChart({ samples, visibility, selection, onSelect, p
   const { sample, index: selectedIndex, slopeSection, activeSteepSection } = selection;
   const slope = slopeSection?.slopePercent ?? null;
   const distance = samples.at(-1)?.distanceKm ?? 0;
-  const { slopeSections, highlightedSections } = plot;
-  const steepThreshold = slopeSections.length ? plot.steepThreshold : null;
+  const { slopeSections, highlightedSections, steepBoundaries } = plot;
+  const showSteepBoundaries = visibility.slope && steepBoundaries.length > 0;
   const elevationData = useMemo(() => samples.map(point => [point.distanceKm, point.elevationMeters]), [samples]);
   const slopeData = useMemo(() => {
     const points: (number | null)[][] = [];
@@ -41,11 +41,7 @@ export function CourseProfileChart({ samples, visibility, selection, onSelect, p
     }
     return points;
   }, [slopeSections]);
-  const axes = useMemo(() => {
-    const slopeValues = slopeData.map(point => point[1]);
-    if (steepThreshold !== null) slopeValues.push(-steepThreshold, steepThreshold);
-    return courseProfileAxes(samples, slopeValues);
-  }, [samples, slopeData, steepThreshold]);
+  const axes = useMemo(() => courseProfileAxes(samples, slopeData.map(point => point[1])), [samples, slopeData]);
 
   useEffect(() => {
     if (!host.current) return;
@@ -71,21 +67,13 @@ export function CourseProfileChart({ samples, visibility, selection, onSelect, p
       { xAxis: section.startKm, itemStyle: { color: section === activeSteepSection ? "rgba(211, 112, 40, 0.29)" : "rgba(222, 141, 68, 0.16)" } },
       { xAxis: section.endKm },
     ]) };
-    const steepBoundary = (percent: number) => ({
-      yAxis: percent,
-      lineStyle: { color: STEEP_BOUNDARY_COLOR, width: 1.4 },
-      label: { show: true, formatter: `급경사 ${percent > 0 ? "+" : "−"}${Math.abs(percent).toLocaleString("ko-KR")}%`,
-        position: percent > 0 ? "insideEndBottom" : "insideEndTop", distance: 3,
-        color: STEEP_BOUNDARY_COLOR, fontSize: 10, fontFamily: "Noto Sans KR",
-        backgroundColor: "rgba(255, 255, 255, 0.92)", padding: [1, 3], borderRadius: 2 },
-    });
     const marker = (id: string, axis: number, value: number | null, color: string) => ({ id, type: "line", yAxisIndex: axis,
       data: [[sample.distanceKm, value]], symbol: "circle", symbolSize: 8, silent: true, z: 5,
       itemStyle: { color: "#fff", borderColor: color, borderWidth: 2 } });
     const cursorBounds = visibility.elevation ? [elevationMin, elevationMax] : [slopeMin, slopeMax];
     chartRef.current?.setOption({
       animation: false,
-      aria: { enabled: true, description: `같은 거리에서 고도(m)와 ${PROFILE_SLOPE_WINDOW_METERS}m 평균 경사(%)를 읽는 그래프입니다. 빈 구간은 결측입니다. 주황색 음영은 강조된 급경사 구간입니다. ${visibility.slope && steepThreshold !== null ? `붉은 가로선은 경사 절댓값 ${steepThreshold}%의 급경사 기준입니다. ` : ""}좌우 방향키로 위치를 선택할 수 있습니다.` },
+      aria: { enabled: true, description: `같은 거리에서 고도(m)와 ${PROFILE_SLOPE_WINDOW_METERS}m 평균 경사(%)를 읽는 그래프입니다. 빈 구간은 결측입니다. 주황색 음영은 강조된 급경사 구간입니다. ${showSteepBoundaries ? "보라색 가로 점선은 급경사 기준입니다. " : ""}좌우 방향키로 위치를 선택할 수 있습니다.` },
       grid: GRID,
       xAxis: { type: "value", min: 0, max: distanceMax, splitNumber: 3, name: "거리 (km)", nameLocation: "middle", nameGap: 25,
         nameTextStyle: { color: "#526b60", fontSize: 11, fontFamily: "Noto Sans KR" },
@@ -106,7 +94,7 @@ export function CourseProfileChart({ samples, visibility, selection, onSelect, p
           emphasis: { disabled: true }, ...(!visibility.elevation ? { markArea } : {}),
           markLine: { silent: true, symbol: "none", lineStyle: { color: "#9baea4", type: "solid", width: 1 },
             label: { show: false }, data: [{ yAxis: 0 },
-              ...(steepThreshold === null ? [] : [steepBoundary(steepThreshold), steepBoundary(-steepThreshold)]),
+              ...steepBoundaries.map(yAxis => ({ yAxis, lineStyle: { color: STEEP_BOUNDARY_COLOR, type: "dashed", width: 1.25 } })),
             ] } }] : []),
         { id: "selection-cursor", name: "선택 위치", type: "line", yAxisIndex: visibility.elevation ? 1 : 0,
           data: cursorBounds.map(value => [sample.distanceKm, value]), symbol: "none", silent: true, z: 4,
@@ -116,7 +104,7 @@ export function CourseProfileChart({ samples, visibility, selection, onSelect, p
         ...(visibility.slope ? [marker("slope-selection", 0, slope, slope === null || slope === 0 ? FLAT_COLOR : slope < 0 ? DOWNHILL_COLOR : UPHILL_COLOR)] : []),
       ],
     }, { notMerge: true });
-  }, [activeSteepSection, axes, elevationData, highlightedSections, sample, slope, slopeData, steepThreshold, visibility]);
+  }, [activeSteepSection, axes, elevationData, highlightedSections, sample, showSteepBoundaries, slope, slopeData, steepBoundaries, visibility]);
 
   function choosePointer(event: PointerEvent<HTMLDivElement>) {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -135,26 +123,32 @@ export function CourseProfileChart({ samples, visibility, selection, onSelect, p
     onSelect(Math.max(0, Math.min(samples.length - 1, next)));
   }
 
-  return <div className="course-profile-chart" role="slider" tabIndex={0} aria-label="코스 프로필 위치"
-    aria-valuemin={0} aria-valuemax={distance} aria-valuenow={sample.distanceKm}
-    aria-valuetext={formatProfileValue(sample.distanceKm, "km", 2)
-      + (visibility.elevation ? ", 고도 " + formatProfileValue(sample.elevationMeters, "m") : "")
-      + (visibility.slope ? ", 평균 경사 " + formatProfileValue(slope, "%") + ", " + profileSlopeDirection(slope) : "")
-      + (activeSteepSection ? ", 급경사 강조 구간" : "")}
-    data-profile-index={selectedIndex} data-elevation={visibility.elevation} data-slope={visibility.slope}
-    onKeyDown={keyDown} onPointerDown={event => {
-      if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
-      dragging.current = event.pointerId;
-      event.currentTarget.setPointerCapture(event.pointerId);
-      event.currentTarget.focus({ preventScroll: true });
-      choosePointer(event);
-    }} onPointerMove={event => { if (dragging.current === event.pointerId) choosePointer(event); }}
-    onPointerUp={event => {
-      if (dragging.current !== event.pointerId) return;
-      choosePointer(event);
-      dragging.current = null;
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-    }} onPointerCancel={() => { dragging.current = null; }} onLostPointerCapture={() => { dragging.current = null; }}>
-    <div ref={host} className="course-profile-chart__render" />
-  </div>;
+  return <>
+    <div className="course-profile-chart" role="slider" tabIndex={0} aria-label="코스 프로필 위치"
+      aria-valuemin={0} aria-valuemax={distance} aria-valuenow={sample.distanceKm}
+      aria-valuetext={formatProfileValue(sample.distanceKm, "km", 2)
+        + (visibility.elevation ? ", 고도 " + formatProfileValue(sample.elevationMeters, "m") : "")
+        + (visibility.slope ? ", 평균 경사 " + formatProfileValue(slope, "%") + ", " + profileSlopeDirection(slope) : "")
+        + (activeSteepSection ? ", 급경사 강조 구간" : "")}
+      data-profile-index={selectedIndex} data-elevation={visibility.elevation} data-slope={visibility.slope}
+      onKeyDown={keyDown} onPointerDown={event => {
+        if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+        dragging.current = event.pointerId;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        event.currentTarget.focus({ preventScroll: true });
+        choosePointer(event);
+      }} onPointerMove={event => { if (dragging.current === event.pointerId) choosePointer(event); }}
+      onPointerUp={event => {
+        if (dragging.current !== event.pointerId) return;
+        choosePointer(event);
+        dragging.current = null;
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+      }} onPointerCancel={() => { dragging.current = null; }} onLostPointerCapture={() => { dragging.current = null; }}>
+      <div ref={host} className="course-profile-chart__render" />
+    </div>
+    {showSteepBoundaries && <p className="course-profile-steep-key">
+      <span aria-hidden="true" style={{ borderColor: STEEP_BOUNDARY_COLOR }} />
+      급경사 {steepBoundaries.map(value => `${value > 0 ? "+" : "−"}${Math.abs(value).toLocaleString("ko-KR")}%`).join(" / ")}
+    </p>}
+  </>;
 }

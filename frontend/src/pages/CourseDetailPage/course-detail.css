@@ -60,6 +60,8 @@
 .course-profile-selection { margin: 2px 0 0; color: #9c3d22; font-size: 11px; line-height: 18px; }
 .course-profile-chart { position: relative; width: 100%; height: 240px; margin-top: 8px; touch-action: none; cursor: crosshair; outline: none; }
 .course-profile-chart__render { width: 100%; height: 100%; pointer-events: none; }
+.course-profile-steep-key { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 0; color: #77648a; font-size: 11px; line-height: 16px; }
+.course-profile-steep-key > span { flex: 0 0 16px; border-top: 1px dashed; }
 .course-analysis__reviews { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 4px; border-top: 1px solid #e4ebe4; }
 .course-analysis__reviews .af-review-quote { width: 100%; margin: 0; padding: 12px 13px; border-radius: 12px; background: #f3f7f1; }
 .course-analysis__reviews .af-review-quote__meta { color: #617b6c; font-size: 10px; line-height: 16px; }
