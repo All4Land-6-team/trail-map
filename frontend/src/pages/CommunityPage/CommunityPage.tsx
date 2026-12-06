@@ -1136,7 +1136,8 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
   }
   const mapMarkers: CommunityMapMarker[] = [
     { id: mountain.id, name: mountain.name, coordinate: mountain.position as Coordinate, kind: 'mountain' as const },
-    ...(mapCategory === 'all' || mapCategory === 'spot' ? filteredSpots.map(spot => ({ id: spot.id, name: spot.name, coordinate: spot.coordinate, kind: 'spot' as const, spotType: spot.type, targetType: spot.targetType })) : []),
+    ...(mapCategory === 'all' || mapCategory === 'spot' ? filteredSpots.map(spot => ({ id: spot.id, name: spot.name, coordinate: spot.coordinate, kind: 'spot' as const, spotType: spot.type, targetType: spot.targetType,
+      animationKey: mapCategory === 'spot' ? spotTypeFilter : undefined })) : []),
     ...(mapCategory === 'all' || mapCategory === 'course'
       ? visibleCourseTargets.map(course => ({ id: course.id, name: course.name, coordinate: courseCenter(course),
         kind: 'course' as const, color: communityCourseColor(course.id) })) : []),

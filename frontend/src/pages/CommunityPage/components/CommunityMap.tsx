@@ -20,6 +20,7 @@ export type CommunityMapMarker = {
   coordinate: Coordinate
   spotType?: SpotType
   targetType?: CommunitySpotTargetType
+  animationKey?: string
   selected?: boolean
   shortLabel?: string
   color?: string
@@ -76,7 +77,8 @@ type ClusterChoiceState = { key: string; markers: CommunityMapMarker[]; align: '
 type MarkerPlacement = { key: string; group: ProjectedMarker[]; coordinate: Coordinate; offset: [number, number]; element: HTMLDivElement }
 
 const markerIdentity = (marker: CommunityMapMarker) => `${marker.kind}:${marker.id}`
-const clusterIdentity = (group: readonly ProjectedMarker[]) => group.map(item => markerIdentity(item.marker)).sort().join('|')
+const clusterIdentity = (group: readonly ProjectedMarker[]) => group.map(item =>
+  `${markerIdentity(item.marker)}:${item.marker.animationKey ?? ''}`).sort().join('|')
 
 function groupNearbyMarkers(markers: readonly ProjectedMarker[], distance: number, useMapDistance = false) {
   return groupCommunityMapPoints([...markers]
@@ -160,7 +162,7 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
   const courseCameraKey = `${COURSE_CAMERA_CACHE_VERSION}:${cameraKey ?? highlightedRoute?.map(coordinate => coordinate.join(',')).join(';') ?? ''}`
   const onReady = useCallback((instance: MapLibreMap | null) => { setMap(instance); if (instance) setMapUnavailable(false) }, [])
   const markerSignature = [...markers, ...(overviewMarker ? [overviewMarker] : [])]
-    .map(marker => `${markerIdentity(marker)}:${marker.coordinate.join(',')}:${marker.selected}`).join('|')
+    .map(marker => `${markerIdentity(marker)}:${marker.coordinate.join(',')}:${marker.selected}:${marker.animationKey ?? ''}`).join('|')
   // MapLibre 객체는 화면별로 유지하고 이동/크기 변경 때만 핀 좌표를 다시 계산한다.
   const markerSnapshot = useMemo(() => markers, [markerSignature]) // eslint-disable-line react-hooks/exhaustive-deps
   const overviewSnapshot = useMemo(() => overviewMarker, [markerSignature]) // eslint-disable-line react-hooks/exhaustive-deps
