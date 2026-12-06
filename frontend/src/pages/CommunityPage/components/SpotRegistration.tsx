@@ -8,7 +8,7 @@ import { spotTypeOptions } from '../../../constants/community'
 import type { CommunitySpot, Coordinate, SpotType, SpotVote } from '../../../types/community'
 import { DUPLICATE_RADIUS_METERS, isSpotHidden, nearbySpotCandidates, spotCourseDistanceWarning } from '../../../utils/community'
 import { formatCourseDistance } from '../../../utils/hikeTracking'
-import { CommunityMap, type CommunityMapMarker, type CommunityMapRoute } from './CommunityMap'
+import { CommunityMap, type CommunityMapMarker } from './CommunityMap'
 
 type Props = {
   spots: readonly CommunitySpot[]
@@ -34,7 +34,6 @@ export type SpotRegistrationCourse = {
   courseId: string
   name: string
   finishedAt: string
-  color: string
   coordinates: Coordinate[]
 }
 
@@ -69,12 +68,6 @@ export function SpotRegistration({ spots, votes, mountainId, mountainCenter, ini
   useEffect(() => {
     if (initialCoordinate) setCurrentPosition(initialCoordinate)
   }, [initialCoordinate?.[0], initialCoordinate?.[1]])
-  const recentRoutes = useMemo<CommunityMapRoute[]>(() => recentCourses.map(course => ({
-    id: course.hikeRecordId,
-    color: course.color,
-    coordinates: course.coordinates,
-    selected: course.hikeRecordId === selectedHikeId,
-  })), [recentCourses, selectedHikeId])
   const locate = useCallback(() => {
     if (!navigator.geolocation) {
       setLocationState('unavailable')
@@ -139,9 +132,7 @@ export function SpotRegistration({ spots, votes, mountainId, mountainCenter, ini
         </fieldset>}
         <div className="community-register__map"><CommunityMap markers={markers} mountainId={terrainMountainId} center={mountainCenter} zoom={14}
         className="community-page__map--select" focusTarget={locationFocus ?? undefined}
-        showRoute={mode === 'active' ? (routeCoordinates?.length ?? 0) > 1 : recentRoutes.length > 0}
-        highlightedRoute={mode === 'active' ? routeCoordinates : undefined}
-        highlightedRoutes={mode === 'postHike' ? recentRoutes : undefined}
+        showRoute={(routeCoordinates?.length ?? 0) > 1} highlightedRoute={routeCoordinates}
         fitHighlightedRoute={!locationFocus}
         onViewportChange={onViewportChange}
         ariaLabel="새 스팟 위치 지정" onMapSelect={point => { setCoordinate(point); setDistinct(false) }} />

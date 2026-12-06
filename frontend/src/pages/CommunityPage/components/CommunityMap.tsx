@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { createPortal } from 'react-dom'
 import { Marker, MercatorCoordinate, type CameraOptions, type LngLatBoundsLike, type MapLibreMap } from 'maplibre-gl'
 import BaseMap, { type MapRoute } from '../../../components/map/BaseMap'
-import { CurrentLocationMarker, MapAction, MapCompassAction, MapLayerAction, MapRecenterCompassAction, MountainMarker, SpotMarker, supportsTerrain, type MapDimension, type TerrainStatus } from '../../../components/map'
+import { CurrentLocationMarker, MapAction, MapCompassAction, MapLayerAction, MountainMarker, SpotMarker, supportsTerrain, type MapDimension, type TerrainStatus } from '../../../components/map'
 import mountainFlag from '../../../assets/icons/mountain-flag.svg'
 import { Icon } from '../../../components/common/Icon'
 import type { CommunitySpotTargetType, Coordinate, SpotType } from '../../../types/community'
@@ -251,7 +251,7 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
   const spotDetail3D = className?.includes('community-page__map--detail-spot') && dimension === '3D'
   const spotDetailTerrainReady = spotDetail3D && terrainStatus === 'ready'
   useEffect(() => {
-    if (!map || !focusTarget || !(className?.includes('community-page__map--select') || className?.includes('community-page__map--main') || className?.includes('community-page__map--detail-mountain') || className?.includes('community-page__map--detail-spot') || className?.includes('community-page__map--detail-course'))) return
+    if (!map || !focusTarget || !(className?.includes('community-page__map--picker') || className?.includes('community-page__map--select') || className?.includes('community-page__map--main') || className?.includes('community-page__map--detail-mountain') || className?.includes('community-page__map--detail-spot') || className?.includes('community-page__map--detail-course'))) return
     const leavingMainMap = !isMainMap && wasMainMap.current
     const returningToMainMap = isMainMap && !wasMainMap.current
     if (leavingMainMap) {
@@ -577,20 +577,12 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
         aria-busy={terrainEnabled && terrainStatus === 'loading'}
         disabled={!map || mapUnavailable || (terrainEnabled && terrainStatus !== 'ready')}
         onDimensionModeChange={() => setDimension(current => current === '2D' ? '3D' : '2D')} />}
+      <MapCompassAction alwaysVisible />
       {showCourseSpotsToggle && <MapAction className="community-map__spots-toggle"
         aria-pressed={courseSpotsOnly} aria-label={courseSpotsOnly ? '코스 스팟만 보기 끄기' : '코스 스팟만 보기 켜기'}
         style={{ '--community-course-color': highlightedRouteColor ?? '#19765b' } as CSSProperties}
         icon={<span className="community-map__spots-icon" aria-hidden="true" />}
         onClick={() => onCourseSpotsOnlyChange?.(!courseSpotsOnly)} />}
-    </div>}
-    {showMapLayers && <div className="community-map__location af-map-tool-stack">
-      <MapCompassAction />
-      <MapRecenterCompassAction key={`${mountainId ?? ''}:${cameraKey ?? ''}:${focusTarget?.request ?? ''}`} map={map} onRecenter={() => {
-        if (!map) return
-        const { visibleCenter, mapHeight } = visibleMapArea(map)
-        map.easeTo({ center: focusTarget?.coordinate ?? overviewMarker?.coordinate ?? center,
-          zoom: focusTarget?.zoom ?? zoom, offset: [0, visibleCenter - mapHeight / 2], duration: 500 })
-      }} />
     </div>}
     {markerPlacements.map(({ key: groupKey, group, element }) => {
       const choiceOpen = visibleClusterChoice?.key === groupKey

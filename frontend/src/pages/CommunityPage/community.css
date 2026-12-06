@@ -67,7 +67,6 @@
 .community-map-filters .af-chip { flex:none; height:31px; padding-inline:14px; }
 .community-map { --community-map-control-top:calc(128px + env(safe-area-inset-top)); --community-map-control-size:38px; --community-map-control-gap:8px; --community-map-control-right:17px; }
 .community-map__actions.af-map-tool-stack { z-index:4; top:var(--community-map-control-top); right:var(--community-map-control-right); }
-.community-map__location.af-map-tool-stack { top:auto; bottom:calc(var(--community-map-bottom-inset, 240px) + 8px); }
 .community-map__actions .community-map__dimension.af-map-action { color:var(--af-green-dark); background:#fff; }
 .community-map__actions .community-map__dimension.af-map-action[aria-pressed="true"] { color:#fff; background:var(--af-green); }
 .community-map__spots-toggle.af-map-action { color:#fff; background:var(--community-course-color,var(--af-green)); }
@@ -356,6 +355,7 @@
 .community-target-card>span:last-child { flex:none; color:var(--af-green-dark); font-size:11px; }
 .community-inline-link { min-height:44px; margin-top:5px; padding:8px 0; border:0; color:var(--af-green-dark); background:transparent; font:700 11px/16px "Noto Sans KR",sans-serif; text-align:left; text-decoration:underline; }
 .community-picker__map { height:min(37dvh,305px); min-height:180px; overflow:hidden; border:1px solid var(--af-line); border-radius:13px; }
+.community-picker__courses { margin-bottom:12px; }
 .community-picker__selection,.community-register__location { min-height:42px; margin:12px 0 0; padding:11px 13px; border-radius:10px; color:var(--af-ink); background:#e8f0e5; font-size:11px; }
 .community-register__location { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 .community-register__location span { min-width:0; line-height:16px; }
