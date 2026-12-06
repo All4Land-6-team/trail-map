@@ -110,7 +110,7 @@
 .community-map-section + .community-map-section { margin-top:16px; padding-top:13px; border-top:1px solid var(--af-line); }
 .community-map-section>h3 { margin:0; color:var(--af-ink); font-size:12px; line-height:18px; font-weight:700; }
 .community-spot-filter { position:relative; z-index:2; display:flex; align-items:center; justify-content:flex-start; min-height:44px; margin:0; }
-.community-page__sheet--map-spot .community-spot-filter { margin-top:-6px; }
+.community-page__sheet--map-spot .af-bottom-sheet__content-header { position:relative; z-index:3; flex:none; margin-top:-6px; }
 .community-spot-dropdown { position:relative; flex:none; }
 .community-spot-dropdown__trigger { position:relative; isolation:isolate; display:flex; width:101px; height:44px; align-items:center; justify-content:space-between; gap:4px; padding:0 10px; border:0; color:var(--af-green-dark); background:transparent; font:500 12px/18px "Noto Sans KR",sans-serif; white-space:nowrap; touch-action:manipulation; }
 .community-spot-dropdown__trigger::before { position:absolute; z-index:-1; top:6.5px; right:0; bottom:6.5px; left:0; border:1px solid var(--af-line); border-radius:999px; background:#fff; content:""; }

@@ -1267,6 +1267,7 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
         showFooter={!readOnly} footer={<Button fullWidth label="후기 등록" onClick={() => registerReview(() => beginReview('mountain', mountainId))} />} />
         : <BottomSheet title={mapCategory === 'spot' ? '스팟 사진·후기' : mapCategory === 'course' ? '코스 후기' : mapCategory === 'all' ? '전체 후기' : '지도에서 후기 보기'} headerAction={<ReviewEligibilityInfo />} showClose={false} style={sheetStyle} className={`community-page__sheet community-page__sheet--map${mapCategory === 'spot' ? ' community-page__sheet--map-spot' : ''}${sheetPeek ? ' community-page__sheet--peek' : ''}`}
         handleProps={handleProps} bodyHidden={hideSheetBody}
+        contentHeader={mapCategory === 'spot' && <div className="community-spot-filter"><SpotTypeDropdown value={spotTypeFilter} onChange={changeSpotTypeFilter} /></div>}
         content={<div id="community-map-results" className="community-map-results" aria-live="polite">
           {(mapCategory === 'all' || mapCategory === 'mountain') && <section className="community-map-section" aria-label="산 평점과 후기">
             <h3>산 평점·후기</h3>
@@ -1294,9 +1295,7 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
             : <EmptyReviewPreview mountainName={mountain.name} kind="course" />}
           </section>}
           {(mapCategory === 'all' || mapCategory === 'spot') && <section className="community-map-section" aria-label="스팟 사진과 후기">
-            {mapCategory === 'spot' ? <div className="community-spot-filter">
-              <SpotTypeDropdown value={spotTypeFilter} onChange={changeSpotTypeFilter} /></div>
-              : <h3>스팟 사진·후기</h3>}
+            {mapCategory === 'all' && <h3>스팟 사진·후기</h3>}
           {spotListLoading && visibleListedSpots.length === 0 && <CommunityRowsSkeleton />}
           {!spotListLoading && !spotListError && visibleListedSpots.length === 0 && <EmptyReviewPreview mountainName={mountain.name} kind="spot"
             message={spotTypeFilter !== 'all' && mapCategory === 'spot' ? '선택한 종류의 스팟이 없어요' : undefined} />}

@@ -11,6 +11,7 @@ export type BottomSheetProps = Omit<HTMLAttributes<HTMLElement>, "content"> & {
   showClose?: boolean;
   showDescription?: boolean;
   showFooter?: boolean;
+  contentHeader?: ReactNode;
   content?: ReactNode;
   footer?: ReactNode;
   headerAction?: ReactNode;
@@ -21,7 +22,7 @@ export type BottomSheetProps = Omit<HTMLAttributes<HTMLElement>, "content"> & {
 
 export function BottomSheet({
   title, titleLeading, description, showHandle = true, showClose = true, showDescription = true,
-  showFooter = false, content, footer, headerAction, bodyHidden = false, handleProps, onClose, className, ...rest
+  showFooter = false, contentHeader, content, footer, headerAction, bodyHidden = false, handleProps, onClose, className, ...rest
 }: BottomSheetProps) {
   const {
     className: handleClassName,
@@ -52,6 +53,7 @@ export function BottomSheet({
         </button>}
       </div>
       {showDescription && description && <p className="af-bottom-sheet__description">{description}</p>}
+      {contentHeader && <div className="af-bottom-sheet__content-header">{contentHeader}</div>}
       <div className="af-bottom-sheet__content">{content}</div>
       {showFooter && <div className="af-bottom-sheet__footer">{footer}</div>}
     </div>
