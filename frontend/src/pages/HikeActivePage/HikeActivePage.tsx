@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
-import type { MapLibreMap } from "maplibre-gl";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { Marker, type MapLibreMap } from "maplibre-gl";
 import { useCourseUserSpots } from "../../hooks/useCourseUserSpots";
 import { findCourse } from "../../api/hikeMock";
 import { Button } from "../../components/common/Button";
@@ -10,8 +11,10 @@ import { useFinishPastHikeDay } from "../../store/hikeDayEnd";
 import { activeHikeFor } from "../../utils/activeHike";
 import { HikeEndConfirm, HikeProgressPanel, HikeRouteMap, HikeShareSheet, HikeSunsetNotice, SpotFilterChips, SunArc, type SpotFilter } from "../../components/hike";
 import { BottomNavigation, TopBar } from "../../components/layout";
-import { MapAction, MapCompassAction, MapLayerAction } from "../../components/map";
+import { CurrentLocationMarker, MapAction, MapCompassAction, MapLayerAction } from "../../components/map";
 import { navigate } from "../../hooks/useHashRoute";
+import { checkLocation } from "../../hooks/useLocationPermission";
+import { useToastMessage } from "../../hooks/useToastMessage";
 import { useSunTimes } from "../../hooks/useSunTimes";
 import { hikePaths, navigateTab } from "../hikeRoutes";
 import { useHikeControls } from "./useHikeControls";
@@ -40,8 +43,10 @@ export function HikeActivePage() {
   })) : [], [userRequest.state]);
   // 등산을 시작하면 3D 내비 모드(현재 위치를 따라가며 진행 방향을 위로)로 보여 준다. 2D는 경로 전체 보기다.
   const [dimension, setDimension] = useState<"2D" | "3D">("3D");
-  const [recenterKey, setRecenterKey] = useState(0);
   const [map, setMap] = useState<MapLibreMap | null>(null);
+  const [currentLocation, setCurrentLocation] = useState<[number, number] | null>(null);
+  const [currentLocationElement] = useState(() => document.createElement("div"));
+  const locationToast = useToastMessage();
   const alertsOn = session?.alertsOn ?? false;
   const [overlay, setOverlay] = useState<"share" | "end" | null>(null);
   const controls = useHikeControls(session, hike);
@@ -51,6 +56,26 @@ export function HikeActivePage() {
   const routeCenter = controls.route[Math.floor(controls.route.length / 2)];
   const sun = useSunTimes(session?.currentPosition ?? routeCenter);
   const finish = () => controls.finish();
+  useEffect(() => {
+    if (!map || !currentLocation) return;
+    const marker = new Marker({ element: currentLocationElement, anchor: "center" })
+      .setLngLat(currentLocation).addTo(map);
+    return () => { marker.remove(); };
+  }, [map, currentLocation, currentLocationElement]);
+  const recenterToCurrentLocation = async () => {
+    if (!map) return false;
+    const result = await checkLocation();
+    if (result.status !== "granted") {
+      locationToast.show(result.status === "denied" || result.status === "blocked"
+        ? "위치 권한을 허용하면 현재 위치로 이동할 수 있어요."
+        : "현재 위치를 확인하지 못했어요. 다시 시도해 주세요.");
+      return false;
+    }
+    const coordinate: [number, number] = [result.position.coords.longitude, result.position.coords.latitude];
+    setCurrentLocation(coordinate);
+    map.flyTo({ center: coordinate, zoom: 16, duration: 500 });
+    return true;
+  };
   if (!session && restoring) return <main className="hike-page__empty-state"><p>진행 중인 등산을 불러오는 중이에요.</p></main>;
   if (!session || !hike || session.phase === "complete") return <main className="hike-page__empty-state">
     <p>진행 중인 등산이 없어요.</p><Button label="오늘의 등산 보기" onClick={() => navigate(hikePaths.today)} /></main>;
@@ -58,11 +83,12 @@ export function HikeActivePage() {
   return <div className="hike-page hike-map-page hike-active-page">
     <main className="hike-page__body hike-map-page__body">
       <div className="hike-map-page__map">
+        {currentLocation && createPortal(<CurrentLocationMarker />, currentLocationElement)}
         <HikeRouteMap route={controls.route} peak={controls.peak} mountainName={hike.mountainName} traveledKm={controls.traveledKm ?? hike.traveledKm}
           onMapReady={setMap}
           {...controls.tracking ? { position: session.currentPosition, traveledPath: controls.mapPath } : { currentIndex: hike.currentIndex }}
           progressMeters={controls.progressMeters} stage={session.phase === "downhill" ? "descent" : "ascent"}
-          spots={mapSpots} filter={filter} dimension={dimension} recenterKey={recenterKey} navigation
+          spots={mapSpots} filter={filter} dimension={dimension} navigation
           padding={{ top: 150, bottom: 320, left: 40, right: 72 }}
           label={`${hike.courseName} 등산 경로 지도`} />
         <div className="hike-map-page__top">
@@ -81,11 +107,11 @@ export function HikeActivePage() {
           <MapLayerAction map={map} />
           <MapAction iconName="3D" dimensionMode={dimension} onDimensionModeChange={setDimension}
             aria-label={dimension === "3D" ? "2D 지도로 전환" : "3D 지도로 전환"} />
-          <MapAction aria-label="현재 위치로 이동" onClick={() => setRecenterKey(key => key + 1)} />
           <MapAction iconName={alertsOn ? "Bell" : "BellOff"} aria-pressed={alertsOn}
             aria-label={alertsOn ? "일몰 알림 끄기" : "일몰 알림 켜기"} onClick={() => setHikeAlerts(!alertsOn)} />
           <MapAction variant="brand" aria-label="공유" onClick={() => setOverlay("share")} />
-          <MapCompassAction />
+          <MapCompassAction alwaysVisible />
+          <MapAction disabled={!map} aria-label="현재 위치로 이동" onClick={() => void recenterToCurrentLocation()} />
         </div>
         {/* 진행 시트를 접으면 일출·일몰도 시트를 따라 내려간다 (--hike-sheet-inset) */}
         <div className="hike-active-page__sun">
@@ -100,7 +126,7 @@ export function HikeActivePage() {
         onEnd={() => setOverlay("end")} />
     </main>
     <BottomNavigation className="hike-page__nav" active="home" onNavigate={navigateTab} />
-    {controls.message && <Toast className="hike-page__toast" message={controls.message} />}
+    {(controls.message || locationToast.message) && <Toast className="hike-page__toast" message={controls.message || locationToast.message} />}
 
     {overlay === "share" && <HikeShareSheet onClose={() => setOverlay(null)} onShareSpot={() => {
       setOverlay(null);

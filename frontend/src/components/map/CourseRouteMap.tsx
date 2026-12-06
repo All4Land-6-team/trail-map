@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { LngLatBounds, type FilterSpecification, type GeoJSONSource, type GeoJSONSourceSpecification, type MapLayerMouseEvent, type MapLibreMap } from "maplibre-gl";
+import { createPortal } from "react-dom";
+import { LngLatBounds, Marker, type FilterSpecification, type GeoJSONSource, type GeoJSONSourceSpecification, type MapLayerMouseEvent, type MapLibreMap } from "maplibre-gl";
 import BaseMap from "./BaseMap";
+import { CurrentLocationMarker } from "./CurrentLocationMarker";
 import { MapAction, type MapDimension } from "./MapAction";
 import { MapRecenterCompassAction } from "./MapRecenterCompassAction";
 import { MapCompassAction } from "./MapCompassAction";
@@ -65,6 +67,8 @@ export function CourseRouteMap({ courses, selected, enhanced = false, onPreviewS
   summitCoordinate, summitLabel = "정상", dataLabel, spots, spotVisibility, selectedSpotId, focusSpotId, showSpotLabels = false, extraMapAction, onSpotSelect,
   osmFoodEnabled = false, onOsmFoodSelect, selectedOsmFood }: CourseRouteMapProps) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
+  const [currentLocation, setCurrentLocation] = useState<[number, number] | null>(null);
+  const [currentLocationElement] = useState(() => document.createElement("div"));
   const [readyInput, setReadyInput] = useState<{ map: MapLibreMap; courses: readonly Course[] } | null>(null);
   const routesReady = readyInput?.map === map && readyInput?.courses === courses;
   const [dimension, setDimension] = useState<MapDimension>("2D");
@@ -77,6 +81,12 @@ export function CourseRouteMap({ courses, selected, enhanced = false, onPreviewS
   const fittedCourse = useRef<{ map: MapLibreMap; courseId: string } | null>(null);
   const terrainEnabled = supportsTerrain(mountainId ?? selected?.mountainId ?? courses[0]?.mountainId);
   const onReady = useCallback((instance: MapLibreMap | null) => setMap(instance), []);
+  useEffect(() => {
+    if (!map || !currentLocation || variant !== "list") return;
+    const marker = new Marker({ element: currentLocationElement, anchor: "center" })
+      .setLngLat(currentLocation).addTo(map);
+    return () => { marker.remove(); };
+  }, [map, currentLocation, currentLocationElement, variant]);
   const enhancedRoute = useEnhancedCourseRoute(map, enhanced, selected, dimension, mapBottomInset);
   const preview = useCourseRoutePreview({ map, enabled: enhanced && dimension === "3D" && terrainStatus === "ready",
     courseId: selected?.id, metrics: enhancedRoute.metrics, activeSlot: enhancedRoute.activeSlot,
@@ -313,7 +323,9 @@ export function CourseRouteMap({ courses, selected, enhanced = false, onPreviewS
           : "현재 위치를 확인하지 못했어요. 다시 시도해 주세요.");
         return false;
       }
-      map.flyTo({ center: [result.position.coords.longitude, result.position.coords.latitude], zoom: 14, duration: 500 });
+      const coordinate: [number, number] = [result.position.coords.longitude, result.position.coords.latitude];
+      setCurrentLocation(coordinate);
+      map.flyTo({ center: coordinate, zoom: 14, duration: 500 });
       return true;
     }
     if (enhanced && enhancedRoute.metrics.valid) { enhancedRoute.fitWhole(); return; }
@@ -345,6 +357,7 @@ export function CourseRouteMap({ courses, selected, enhanced = false, onPreviewS
     style={{ "--course-map-bottom-inset": `${mapBottomInset}px` } as CSSProperties}
     data-route-count={courses.length} data-route-coordinate-count={courses.reduce((total, course) => total + course.routeCoordinates.length, 0)}
     aria-label={selected ? `지도 경로: ${selected.name}` : "코스 지도"}>
+    {currentLocation && variant === "list" && createPortal(<CurrentLocationMarker />, currentLocationElement)}
     <BaseMap className="course-map__base" showNavigationControl={false} onMapReady={onReady}
       terrainBeforeLayerId={ROUTE_LAYER} terrainMode={terrainEnabled ? dimension : undefined}
       terrainCameraManaged={enhanced}

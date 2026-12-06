@@ -11,13 +11,13 @@ export function CompassNeedle({ bearing }: { bearing: number }) {
 }
 
 /**
- * 오른쪽 지도 도구 맨 아래에 두는 정북 맞춤 버튼. 지도가 돌아가 있을 때만 보인다.
+ * 오른쪽 지도 도구의 정북 맞춤 버튼. 기본적으로 지도가 돌아가 있을 때만 보인다.
  * 이 버튼이 있는 화면에서는 BaseMap이 지도 위 나침반을 따로 그리지 않는다.
  */
-export function MapCompassAction() {
+export function MapCompassAction({ alwaysVisible = false }: { alwaysVisible?: boolean } = {}) {
   useEffect(() => compassStore.addSlot(), [])
   const { map, bearing } = useSyncExternalStore(compassStore.subscribe, compassStore.get, compassStore.get)
-  if (!map || !isRotated(bearing)) return null
+  if (!map || (!alwaysVisible && !isRotated(bearing))) return null
   return <button type="button" className="af-map-action af-map-action--neutral af-map-compass"
     aria-label="지도를 정북 방향으로 맞추기" title="정북 방향으로"
     onClick={(event) => resetNorth(map, event.nativeEvent)}>
