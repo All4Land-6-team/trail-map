@@ -1,47 +1,40 @@
 import { useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { LineChart } from "echarts/charts";
-import { AriaComponent, GridComponent, MarkAreaComponent, MarkLineComponent, VisualMapPiecewiseComponent } from "echarts/components";
+import { AriaComponent, GridComponent, MarkAreaComponent, MarkLineComponent, MarkPointComponent, VisualMapPiecewiseComponent } from "echarts/components";
 import { init, use as registerEChartsModules, type EChartsType } from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
-import type { CourseProfileSample, ProfileVisibility } from "../../types/courseDetail";
+import type { CourseProfileSample } from "../../types/courseDetail";
 import { nearestProfileIndex } from "../../utils/courseProfile";
-import { PROFILE_SLOPE_WINDOW_METERS, courseProfileAxes, formatProfileValue, profileSlopeDirection,
-  type courseProfilePlot, type ProfileSelection } from "../../utils/courseDetailAnalysis";
+import { PROFILE_SLOPE_COLORS, PROFILE_SLOPE_LEVELS, PROFILE_SLOPE_LEVEL_LABELS, PROFILE_SLOPE_WINDOW_METERS, courseProfileAxes, formatProfileValue, profileSlopeDirection,
+  profileSlopeLevel, type courseProfilePlot, type ProfileSelection } from "../../utils/courseDetailAnalysis";
 
-registerEChartsModules([LineChart, AriaComponent, GridComponent, MarkAreaComponent, MarkLineComponent, VisualMapPiecewiseComponent, SVGRenderer]);
-const GRID = { top: 26, right: 44, bottom: 38, left: 48 };
-const ELEVATION_COLOR = "#19765b", UPHILL_COLOR = "#a75212", DOWNHILL_COLOR = "#286b9b", FLAT_COLOR = "#617b6c";
-const STEEP_BOUNDARY_COLOR = "#a28db4";
+registerEChartsModules([LineChart, AriaComponent, GridComponent, MarkAreaComponent, MarkLineComponent, MarkPointComponent,
+  VisualMapPiecewiseComponent, SVGRenderer]);
+const GRID = { top: 28, right: 14, bottom: 26, left: 40 };
+const FONT = "Noto Sans KR";
+const NO_SLOPE_COLOR = "#a9bab1", INK = "#173d32";
 
 type Props = {
   samples: readonly CourseProfileSample[];
-  visibility: ProfileVisibility;
   selection: ProfileSelection;
   onSelect: (index: number) => void;
   plot: ReturnType<typeof courseProfilePlot>;
 };
 
-export function CourseProfileChart({ samples, visibility, selection, onSelect, plot }: Props) {
+export function CourseProfileChart({ samples, selection, onSelect, plot }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const chartRef = useRef<EChartsType | null>(null);
   const dragging = useRef<number | null>(null);
   const { sample, index: selectedIndex, slopeSection, activeSteepSection } = selection;
   const slope = slopeSection?.slopePercent ?? null;
   const distance = samples.at(-1)?.distanceKm ?? 0;
-  const { slopeSections, highlightedSections, steepBoundaries } = plot;
-  const showSteepBoundaries = visibility.slope && steepBoundaries.length > 0;
+  const { colorRuns } = plot;
   const elevationData = useMemo(() => samples.map(point => [point.distanceKm, point.elevationMeters]), [samples]);
-  const slopeData = useMemo(() => {
-    const points: (number | null)[][] = [];
-    let previousEnd = -1;
-    for (const section of slopeSections) {
-      if (previousEnd >= 0 && section.startKm > previousEnd) points.push([section.startKm, null]);
-      points.push([section.startKm, section.slopePercent], [section.endKm, section.slopePercent]);
-      previousEnd = section.endKm;
-    }
-    return points;
-  }, [slopeSections]);
-  const axes = useMemo(() => courseProfileAxes(samples, slopeData.map(point => point[1])), [samples, slopeData]);
+  const axes = useMemo(() => courseProfileAxes(samples), [samples]);
+  const peak = useMemo(() => samples.reduce<CourseProfileSample | null>((best, point) =>
+    point.elevationMeters !== null && Number.isFinite(point.elevationMeters)
+      && (best === null || point.elevationMeters > (best.elevationMeters ?? -Infinity)) ? point : best, null), [samples]);
+  const usedLevels = useMemo(() => PROFILE_SLOPE_LEVELS.filter(level => colorRuns.some(run => run.level === level)), [colorRuns]);
 
   useEffect(() => {
     if (!host.current) return;
@@ -53,58 +46,44 @@ export function CourseProfileChart({ samples, visibility, selection, onSelect, p
   }, []);
 
   useEffect(() => {
-    const { distanceMax, elevationMin, elevationMax, slopeMin, slopeMax } = axes;
-    const yAxis = (steep: boolean, min: number, max: number) => ({
-      type: "value", position: steep ? "left" : "right", show: steep ? visibility.slope : visibility.elevation,
-      name: steep ? "경사 (%)" : "고도 (m)", nameGap: 8, min, max, splitNumber: 4,
-      nameTextStyle: { color: "#34584a", fontSize: 10, fontFamily: "Noto Sans KR" },
-      axisLine: { show: false }, axisTick: { show: false },
-      axisLabel: { color: steep ? UPHILL_COLOR : ELEVATION_COLOR, fontSize: 10, fontFamily: "Noto Sans KR", hideOverlap: true,
-        formatter: (value: number) => `${steep && value > 0 ? "+" : ""}${value.toLocaleString("ko-KR", { maximumFractionDigits: 0 })}${steep ? "%" : ""}` },
-      splitLine: { show: !steep || !visibility.elevation, lineStyle: { color: "#e4ebe4" } },
-    });
-    const markArea = { silent: true, data: highlightedSections.map(section => [
-      { xAxis: section.startKm, itemStyle: { color: section === activeSteepSection ? "rgba(211, 112, 40, 0.29)" : "rgba(222, 141, 68, 0.16)" } },
-      { xAxis: section.endKm },
-    ]) };
-    const marker = (id: string, axis: number, value: number | null, color: string) => ({ id, type: "line", yAxisIndex: axis,
-      data: [[sample.distanceKm, value]], symbol: "circle", symbolSize: 8, silent: true, z: 5,
-      itemStyle: { color: "#fff", borderColor: color, borderWidth: 2 } });
-    const cursorBounds = visibility.elevation ? [elevationMin, elevationMax] : [slopeMin, slopeMax];
+    const { distanceMax, elevationMin, elevationMax } = axes;
+    const label = (color: string) => ({ color, fontSize: 10, fontFamily: FONT });
+    const pointColor = slope === null ? NO_SLOPE_COLOR : PROFILE_SLOPE_COLORS[profileSlopeLevel(slope)];
     chartRef.current?.setOption({
       animation: false,
-      aria: { enabled: true, description: `같은 거리에서 고도(m)와 ${PROFILE_SLOPE_WINDOW_METERS}m 평균 경사(%)를 읽는 그래프입니다. 빈 구간은 결측입니다. 주황색 음영은 강조된 급경사 구간입니다. ${showSteepBoundaries ? "보라색 가로 점선은 급경사 기준입니다. " : ""}좌우 방향키로 위치를 선택할 수 있습니다.` },
+      aria: { enabled: true, description: `거리에 따른 고도(m) 그래프입니다. 선과 면의 색은 ${PROFILE_SLOPE_WINDOW_METERS}m 평균 경사 단계로, 초록은 완만(10% 미만, 내리막 포함), 노랑은 보통(10~20%), 주황은 가파름(20~30%), 빨강은 급경사(30% 이상)입니다. 빈 구간은 결측입니다. 좌우 방향키로 위치를 선택할 수 있습니다.` },
       grid: GRID,
-      xAxis: { type: "value", min: 0, max: distanceMax, splitNumber: 3, name: "거리 (km)", nameLocation: "middle", nameGap: 25,
-        nameTextStyle: { color: "#526b60", fontSize: 11, fontFamily: "Noto Sans KR" },
-        axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false },
-        axisLabel: { color: "#526b60", fontSize: 10, fontFamily: "Noto Sans KR", hideOverlap: true, showMaxLabel: true,
-          formatter: (value: number) => Number(value.toFixed(2)).toString() } },
-      yAxis: [yAxis(true, slopeMin, slopeMax), yAxis(false, elevationMin, elevationMax)],
-      visualMap: visibility.slope ? [{ type: "piecewise", show: false, dimension: 1, seriesIndex: visibility.elevation ? 1 : 0,
-        pieces: [...(slopeMin < 0 ? [{ gte: slopeMin, lt: 0, color: DOWNHILL_COLOR }] : []),
-          { value: 0, color: FLAT_COLOR }, ...(slopeMax > 0 ? [{ gt: 0, lte: slopeMax, color: UPHILL_COLOR }] : [])] }] : [],
+      xAxis: { type: "value", min: 0, max: distanceMax, splitNumber: 3,
+        axisLine: { lineStyle: { color: "#e3eae3" } }, axisTick: { show: false }, splitLine: { show: false },
+        axisLabel: { ...label("#8b9c91"), hideOverlap: true, showMaxLabel: false,
+          formatter: (value: number) => value ? `${Number(value.toFixed(2))} km` : "0" } },
+      yAxis: { type: "value", ...elevationScale(elevationMin, elevationMax),
+        axisLine: { show: false }, axisTick: { show: false }, splitLine: { lineStyle: { color: "#f0f4ef" } },
+        axisLabel: { ...label("#86a395"), hideOverlap: true,
+          formatter: (value: number) => value.toLocaleString("ko-KR", { maximumFractionDigits: 0 }) } },
+      visualMap: [{ type: "piecewise", show: false, dimension: 0, seriesIndex: 0,
+        pieces: colorRuns.map(run => ({ gte: run.startKm, lte: run.endKm, color: PROFILE_SLOPE_COLORS[run.level] })),
+        outOfRange: { color: NO_SLOPE_COLOR } }],
       series: [
-        ...(visibility.elevation ? [{ id: "elevation", name: "고도", type: "line", yAxisIndex: 1,
-          data: elevationData, connectNulls: false, symbol: "none", z: 2,
-          lineStyle: { color: ELEVATION_COLOR, width: 2 }, areaStyle: { color: ELEVATION_COLOR, opacity: .11 },
-          emphasis: { disabled: true }, markArea }] : []),
-        ...(visibility.slope ? [{ id: "slope", name: "평균 경사", type: "line", yAxisIndex: 0,
-          data: slopeData, connectNulls: false, symbol: "none", z: 3, lineStyle: { width: 2 },
-          emphasis: { disabled: true }, ...(!visibility.elevation ? { markArea } : {}),
-          markLine: { silent: true, symbol: "none", lineStyle: { color: "#9baea4", type: "solid", width: 1 },
-            label: { show: false }, data: [{ yAxis: 0 },
-              ...steepBoundaries.map(yAxis => ({ yAxis, lineStyle: { color: STEEP_BOUNDARY_COLOR, type: "dashed", width: 1.25 } })),
-            ] } }] : []),
-        { id: "selection-cursor", name: "선택 위치", type: "line", yAxisIndex: visibility.elevation ? 1 : 0,
-          data: cursorBounds.map(value => [sample.distanceKm, value]), symbol: "none", silent: true, z: 4,
-          lineStyle: { color: activeSteepSection ? "#c44f2c" : "#7b9b8a",
-            type: activeSteepSection ? "solid" : "dashed", width: activeSteepSection ? 2 : 1 } },
-        ...(visibility.elevation ? [marker("elevation-selection", 1, sample.elevationMeters, ELEVATION_COLOR)] : []),
-        ...(visibility.slope ? [marker("slope-selection", 0, slope, slope === null || slope === 0 ? FLAT_COLOR : slope < 0 ? DOWNHILL_COLOR : UPHILL_COLOR)] : []),
+        { id: "elevation", name: "고도", type: "line", data: elevationData, connectNulls: false, symbol: "none", smooth: .3, z: 3,
+          lineStyle: { width: 3, cap: "round", join: "round" }, areaStyle: { opacity: .42 }, emphasis: { disabled: true },
+          markArea: { silent: true, data: activeSteepSection ? [[
+            { xAxis: activeSteepSection.startKm, itemStyle: { color: "rgba(229, 102, 74, 0.14)" } }, { xAxis: activeSteepSection.endKm },
+          ]] : [] },
+          markPoint: peak ? { silent: true, symbol: "circle", symbolSize: 7, itemStyle: { color: "#fff", borderColor: INK, borderWidth: 2 },
+            label: { show: true, position: "left", distance: 6, formatter: formatProfileValue(peak.elevationMeters, "m", 0),
+              color: INK, fontSize: 10, fontWeight: 700, fontFamily: FONT },
+            data: [{ coord: [peak.distanceKm, peak.elevationMeters] }] } : undefined },
+        { id: "elevation-selection", name: "선택 위치", type: "line", data: [[sample.distanceKm, sample.elevationMeters]],
+          symbol: "circle", symbolSize: 12, silent: true, z: 6,
+          itemStyle: { color: "#fff", borderColor: pointColor, borderWidth: 3, shadowColor: "rgba(0, 0, 0, 0.2)", shadowBlur: 5 },
+          markLine: { silent: true, symbol: "none", lineStyle: { color: "#b5c6bc", type: "solid", width: 1 },
+            label: { show: true, position: "end", formatter: formatProfileValue(sample.distanceKm, "km", 2), color: "#fff",
+              backgroundColor: INK, padding: [3, 7], borderRadius: 8, fontSize: 10, fontFamily: FONT },
+            data: [{ xAxis: sample.distanceKm }] } },
       ],
     }, { notMerge: true });
-  }, [activeSteepSection, axes, elevationData, highlightedSections, sample, showSteepBoundaries, slope, slopeData, steepBoundaries, visibility]);
+  }, [activeSteepSection, axes, colorRuns, elevationData, peak, sample, slope]);
 
   function choosePointer(event: PointerEvent<HTMLDivElement>) {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -127,10 +106,10 @@ export function CourseProfileChart({ samples, visibility, selection, onSelect, p
     <div className="course-profile-chart" role="slider" tabIndex={0} aria-label="코스 프로필 위치"
       aria-valuemin={0} aria-valuemax={distance} aria-valuenow={sample.distanceKm}
       aria-valuetext={formatProfileValue(sample.distanceKm, "km", 2)
-        + (visibility.elevation ? ", 고도 " + formatProfileValue(sample.elevationMeters, "m") : "")
-        + (visibility.slope ? ", 평균 경사 " + formatProfileValue(slope, "%") + ", " + profileSlopeDirection(slope) : "")
+        + ", 고도 " + formatProfileValue(sample.elevationMeters, "m")
+        + ", 평균 경사 " + formatProfileValue(slope, "%") + ", " + profileSlopeDirection(slope)
         + (activeSteepSection ? ", 급경사 강조 구간" : "")}
-      data-profile-index={selectedIndex} data-elevation={visibility.elevation} data-slope={visibility.slope}
+      data-profile-index={selectedIndex}
       onKeyDown={keyDown} onPointerDown={event => {
         if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
         dragging.current = event.pointerId;
@@ -146,9 +125,20 @@ export function CourseProfileChart({ samples, visibility, selection, onSelect, p
       }} onPointerCancel={() => { dragging.current = null; }} onLostPointerCapture={() => { dragging.current = null; }}>
       <div ref={host} className="course-profile-chart__render" />
     </div>
-    {showSteepBoundaries && <p className="course-profile-steep-key">
-      <span aria-hidden="true" style={{ borderColor: STEEP_BOUNDARY_COLOR }} />
-      급경사 {steepBoundaries.map(value => `${value > 0 ? "+" : "−"}${Math.abs(value).toLocaleString("ko-KR")}%`).join(" / ")}
-    </p>}
+    {usedLevels.length > 0 && <ul className="course-profile-legend" aria-label="경사 색 범례">
+      {usedLevels.map(level => <li key={level}>
+        <span aria-hidden="true" style={{ background: PROFILE_SLOPE_COLORS[level] }} />
+        {PROFILE_SLOPE_LEVEL_LABELS[level]}
+      </li>)}
+    </ul>}
   </>;
+}
+
+/** 맨 위 눈금이 둥근 값에서 끝나도록 5칸 이하가 되는 가장 작은 간격을 고른다. */
+function elevationScale(low: number, high: number) {
+  for (const interval of [50, 100, 200, 250, 500, 1000]) {
+    const min = Math.max(0, Math.floor(low / interval) * interval), max = Math.ceil(high / interval) * interval;
+    if ((max - min) / interval <= 5) return { min, max, interval };
+  }
+  return { min: Math.max(0, Math.floor(low / 1000) * 1000), max: Math.ceil(high / 1000) * 1000 };
 }

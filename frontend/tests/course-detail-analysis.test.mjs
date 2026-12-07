@@ -3,7 +3,7 @@ import test from 'node:test';
 import { courseAnalysisUrl, loadCourseAnalysis, parseCourseAnalysisProfile } from '../src/api/courseAnalysis.ts';
 import { detailAnalysisView, detailRouteLabel, courseProfileAxes, formatProfileValue,
   summarizeProfileSlope, profileSlopeSectionAt, profileSlopeDirection, topSteepProfileSections,
-  courseProfilePlot, steepProfilePaths, selectCourseProfile, profileMatchesCourseRoute } from '../src/utils/courseDetailAnalysis.ts';
+  courseProfilePlot, steepProfilePaths, slopeColorPaths, selectCourseProfile, profileMatchesCourseRoute } from '../src/utils/courseDetailAnalysis.ts';
 import { developmentAnalysisReference } from '../src/utils/courseComparison.ts';
 import { analysis, noAnalysis, profile, envelope, fullCoverageAnalysis, fullCoverageProfile } from './fixtures/course-analysis.mjs';
 
@@ -283,4 +283,15 @@ test('첫 샘플·전체 결측·길이 0·무효 값은 평균 경사를 만들
   assert.equal(sections.length, 20_000);
   assert.ok(sections.every(s => Number.isFinite(s.slopePercent) && s.endKm > s.startKm));
   near(sections.reduce((sum, s) => sum + s.endKm - s.startKm, 0), 999.99);
+});
+
+test('상세 지도 코스선은 그래프와 같은 경사 색 구간 경계로 잘리고 결측 구간은 칠하지 않는다', () => {
+  const samples = [0, 1, 2, 3, 4, 5, 6].map(i => ({ distanceKm: i / 10, elevationMeters: i === 4 ? null : 100 + i * 20,
+    slopePercent: [null, 5, 30, 30, null, null, 5][i], coordinate: [127 + i * .001, 37] }));
+  const plot = courseProfilePlot(samples, 20);
+  const paths = slopeColorPaths(samples, plot.colorRuns);
+  assert.deepEqual(plot.colorRuns.map(run => [run.startKm, run.endKm, run.level]), [[0, .1, 'mid'], [.1, .2, 'hard'], [.2, .3, 'steep'], [.5, .6, 'easy']]);
+  assert.deepEqual(paths.map(path => [path.level, path.color, path.coordinates.length]),
+    [['mid', '#e0a526', 2], ['hard', '#e0702a', 2], ['steep', '#c8382b', 2], ['easy', '#2e9e6a', 2]]);
+  assert.deepEqual(paths[2].coordinates, [[127.002, 37], [127.003, 37]]);
 });

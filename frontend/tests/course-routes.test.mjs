@@ -31,7 +31,7 @@ const mountains = () => envelope(['bukhansan', 'dobongsan'].map((externalId, ind
   mountainId: index + 1, externalId, name: externalId === 'bukhansan' ? '북한산' : '도봉산', longitude: 127, latitude: 37.6,
 })));
 
-test('공식 안내를 필터와 기본 상세에 연결하고 경로 길이와 안내 거리를 구분한다', () => {
+test('공식 안내를 필터와 기본 상세에 연결하고 경유지와 경로 길이만 표시한다', () => {
   const guide = { officialCourseId: '121500V001', routeLabel: '탐방지원센터~백운대', difficultyGrade: '중', checkedOn: '2026-11-01',
     sourceUrl: 'https://www.knps.or.kr/front/portal/visit/visitCourseSubMain.do?menuNo=8000275&parkId=121500&parkNavGb=guide&vcursId=121500V001' };
   const course = api.parseCourseRoute(route({ guide, durationSeconds: 9600, difficulty: 'INTERMEDIATE' }), 'bukhansan');
@@ -39,8 +39,8 @@ test('공식 안내를 필터와 기본 상세에 연결하고 경로 길이와 
   assert.equal(selectCourses([course], { ...DEFAULT_COURSE_FILTERS, difficulty: 'intermediate' }, 'difficulty').length, 1);
   assert.equal(selectCourses([course], { ...DEFAULT_COURSE_FILTERS, difficulty: 'advanced' }, 'difficulty').length, 0);
   const html = renderToStaticMarkup(createElement(CourseBasicInfo, { course }));
-  for (const label of ['중급', '공식 등급 중', '2시간 40분', '3.73 km', '3.4 km']) assert.ok(html.includes(label));
-  assert.doesNotMatch(html, /국립공원공단|왕복 시간이 아니에요|초급 코스에도|확인일|<a\b/);
+  for (const label of ['중급', '공식 등급 중', '2시간 40분', '3.73 km', '지도 경로 기준', '<li>탐방지원센터</li><li>백운대</li>']) assert.ok(html.includes(label), label);
+  assert.doesNotMatch(html, /국립공원공단|왕복 시간이 아니에요|초급 코스에도|확인일|공식 안내 거리|3\.4 km|<a\b/);
   assert.equal(course.elevationGainMeters, null);
   for (const malformed of [{ ...guide, sourceUrl: 'javascript:alert(1)' }, { ...guide, difficultyGrade: '상' }]) {
     assert.throws(() => api.parseCourseRoute(route({ guide: malformed, durationSeconds: 9600, difficulty: 'INTERMEDIATE' }), 'bukhansan'));
