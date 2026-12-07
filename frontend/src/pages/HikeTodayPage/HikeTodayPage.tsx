@@ -120,17 +120,12 @@ export function HikeTodayPage() {
             <MapCompassAction />
           </div>
           <section className="hike-today-page__bottom" aria-label="오늘의 등산 정보와 시작">
-            <button type="button" className="hike-today-page__route-chip" onClick={() => navigate(hikePaths.detail(schedule.date))}>
-              <span>오늘 {schedule.startTime}</span>
-              <strong>{schedule.mountainName} · {schedule.courseName}</strong>
-              <span>{schedule.distanceKm.toFixed(1)}km · 일정 보기 ›</span>
-            </button>
             <div className="hike-sun-controls">
               <SunArc sun={sun} />
               <HikeFloatingControls state="start" busy={location.checking || starting}
                 mainLabel={location.checking ? "위치 확인 중" : starting ? "등산 시작 중" : "등산 시작"}
                 onMain={() => void startHike()}
-                secondaryLabel={hikeOngoing ? undefined : "시연 시작"} onSecondary={startDemo} />
+                secondaryLabel={hikeOngoing ? undefined : "시연"} onSecondary={startDemo} />
             </div>
           </section>
         </div>
