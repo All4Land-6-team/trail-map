@@ -7,6 +7,7 @@ import { BottomNavigation, PageIndicator, TopBar, type BottomDestination } from 
 import { EmptyState, Toast } from "../../components/feedback";
 import { BottomSheet } from "../../components/overlay";
 import { useSnappingMapSheet } from "../../hooks/useSnappingMapSheet";
+import { useMapSheetInset } from "../../hooks/useMapSheetInset";
 import { coursePaths } from "../../routes/courseRoutes";
 import { courseFoodDetailPath, courseSpotDetailPath } from "../../routes/courseDetailRoutes";
 import type { CourseSpot } from "../../types/courseDetail";
@@ -43,6 +44,7 @@ export function CourseListPage({ mountainId, initialCourseId, onBack = () => nav
   const enhancedMap = supportsTerrain(mountainId);
   const { rootRef, style, peek, mapBottomInset, handleProps, previewControls } = useSnappingMapSheet({ navigationSelector: ".course-page__nav",
     label: "코스 목록 바텀시트", trackSettledInset: true, sheetSelector: ".course-list-sheet" });
+  useMapSheetInset(rootRef, { sheetSelector: ".course-list-sheet", containerSelector: ".course-page__map-area" });
   const [selectionRevision, setSelectionRevision] = useState(0);
   const discovery = useCourseDiscovery(mountainId, initialCourseId);
   const savedIds = useSavedCourseIds();
