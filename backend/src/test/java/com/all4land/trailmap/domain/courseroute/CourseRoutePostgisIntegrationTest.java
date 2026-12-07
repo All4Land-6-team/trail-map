@@ -65,6 +65,7 @@ class CourseRoutePostgisIntegrationTest {
             assertThat(route.geometry().coordinates()).hasSize(3);
             assertThat(route.distanceMeters()).isBetween(200.0, 400.0);
             assertThat(route.difficulty()).isNull(); assertThat(route.durationSeconds()).isNull();
+            assertThat(route.elevationGainMeters()).isNull(); assertThat(route.maxElevationMeters()).isNull();
             assertThat(route.source().validationStatus()).isEqualTo("candidate_smap_unverified");
             assertThat(service.getRoute(route.courseId())).isEqualTo(route);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM course_analysis", Integer.class)).isZero();
@@ -74,6 +75,17 @@ class CourseRoutePostgisIntegrationTest {
             assertThatThrownBy(() -> importer.importFile(file, bukhansan, dobongsan)).isInstanceOf(CourseRouteException.class);
             assertThat(service.getRoute(route.courseId())).isEqualTo(route);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM course", Integer.class)).isEqualTo(13);
+            // 상승·최고 고도는 지금 코스 버전·경로와 같은 최신 분석에서만 가져온다.
+            analysis(jdbc, route.courseId(), sourceId, "old", "AVAILABLE", 500.0, 600.0, "2026-11-01T00:00:00Z", false);
+            analysis(jdbc, route.courseId(), sourceId, "failed", "FAILED", 999.0, 999.0, "2026-11-03T00:00:00Z", false);
+            analysis(jdbc, route.courseId(), sourceId, "moved", "AVAILABLE", 888.0, 888.0, "2026-11-04T00:00:00Z", true);
+            analysis(jdbc, route.courseId(), sourceId, "new", "AVAILABLE", 819.5, 825.6, "2026-11-02T00:00:00Z", false);
+            var measured = service.getRoute(route.courseId());
+            assertThat(measured.elevationGainMeters()).isEqualTo(819.5);
+            assertThat(measured.maxElevationMeters()).isEqualTo(825.6);
+            assertThat(service.getCatalog("bukhansan").getFirst().elevationGainMeters()).isEqualTo(819.5);
+            assertThat(service.getCatalog("bukhansan").get(1).elevationGainMeters()).isNull();
+            jdbc.update("DELETE FROM course_analysis");
             // Guide import must leave candidate geometry/version and its original replay intact.
             var guideRepository = new com.all4land.trailmap.domain.courseroute.repository.CourseGuideRepository(jdbc);
             var reader = new CourseRouteDocumentReader(mapper);
@@ -111,6 +123,19 @@ class CourseRoutePostgisIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM course_guide_metadata", Integer.class)).isEqualTo(13);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM course_analysis", Integer.class)).isZero();
         });
+    }
+
+    /** moved=true면 지금 코스와 다른 경로로 계산한 분석이다. */
+    private static void analysis(JdbcTemplate jdbc, long courseId, long sourceId, String algorithm, String quality,
+                                 double gain, double max, String calculatedAt, boolean moved) {
+        jdbc.update("""
+                INSERT INTO course_analysis (course_id, course_version, dem_source_id, algorithm_version,
+                    analyzed_course_geometry, quality_status, elevation_gain_meters, max_elevation_meters, calculated_at)
+                SELECT course_id, course_version, ?, ?,
+                       CASE WHEN ? THEN ST_Translate(course_geometry, 0.001, 0) ELSE course_geometry END,
+                       ?, ?, ?, CAST(? AS timestamptz)
+                FROM course WHERE course_id = ?
+                """, sourceId, algorithm, moved, quality, gain, max, calculatedAt, courseId);
     }
 
     private static long mountain(JdbcTemplate jdbc, long sourceId, String name) {

@@ -62,10 +62,22 @@ test('실제 DB 식별자·LineString·출처를 보존하고 미계산 시간�
   }
 });
 
+test('코스 분석의 상승 고도·최고 고도를 m 정수로 받고, 없으면 미계산(null)으로 둔다', () => {
+  const measured = api.parseCourseRoute(route({ elevationGainMeters: 819.49, maxElevationMeters: 825.62 }), 'bukhansan');
+  assert.equal(measured.elevationGainMeters, 819);
+  assert.equal(measured.peakElevationMeters, 826);
+  const unknown = api.parseCourseRoute(route({ elevationGainMeters: null, maxElevationMeters: null }), 'bukhansan');
+  assert.equal(unknown.elevationGainMeters, null);
+  assert.equal(unknown.peakElevationMeters, null);
+  // 필드가 없는 이전 서버 응답도 미계산으로 받는다.
+  assert.equal(api.parseCourseRoute(route(), 'bukhansan').peakElevationMeters, null);
+});
+
 test('다른 코스·산, 잘못된 geometry·좌표·중복 식별자 응답을 거절한다', () => {
   for (const overrides of [
     { mountainKey: 'dobongsan' }, { courseId: 102 }, { mountainId: 0 }, { courseVersion: 0 },
     { distanceMeters: -1 }, { durationSeconds: '10' }, { difficulty: 'EASY' },
+    { elevationGainMeters: -1 }, { elevationGainMeters: '819' }, { maxElevationMeters: Infinity },
     { geometry: { type: 'MultiLineString', coordinates: [] } },
     { geometry: { type: 'LineString', coordinates: [[127, 37]] } },
     { geometry: { type: 'LineString', coordinates: [[37, 127], [38, 127]] } },

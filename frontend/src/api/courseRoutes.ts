@@ -12,6 +12,10 @@ const record = (value: unknown): value is Record<string, unknown> => typeof valu
 const id = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 const nonnegative = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 const textOrNull = (value: unknown): value is string | null => value === null || typeof value === "string";
+/** 고도 값: 이전 서버처럼 필드가 없으면(undefined) 미계산(null)으로 본다. */
+const optionalMeters = (value: unknown, allowNegative = false): value is number | null | undefined => value === undefined || value === null
+  || (typeof value === "number" && Number.isFinite(value) && (allowNegative || value >= 0));
+const roundedOrNull = (value: unknown) => typeof value === "number" ? Math.round(value) : null;
 const fail = (): never => { throw new Error(FORMAT_ERROR); };
 
 /** API 경로는 분석 프로필과 독립적이며, 반환한 DB 식별자를 그대로 사용한다. */
@@ -21,6 +25,7 @@ export function parseCourseRoute(value: unknown, mountainKey: string, expectedId
     || typeof value.courseName !== "string" || !value.courseName.trim() || typeof value.routeLabel !== "string"
     || !nonnegative(value.distanceMeters) || !(value.officialDistanceMeters === null || nonnegative(value.officialDistanceMeters))
     || !(value.durationSeconds === null || nonnegative(value.durationSeconds))
+    || !optionalMeters(value.elevationGainMeters) || !optionalMeters(value.maxElevationMeters, true)
     || ![null, "BEGINNER", "INTERMEDIATE", "EXPERT"].includes(value.difficulty as string | null)
     || !record(value.geometry) || value.geometry.type !== "LineString" || !Array.isArray(value.geometry.coordinates)
     || value.geometry.coordinates.length < 2 || !record(value.source)) return fail();
@@ -47,7 +52,9 @@ export function parseCourseRoute(value: unknown, mountainKey: string, expectedId
     difficulty: value.difficulty === null ? null : ({ BEGINNER: "beginner", INTERMEDIATE: "intermediate", EXPERT: "advanced" } as const)[value.difficulty as "BEGINNER" | "INTERMEDIATE" | "EXPERT"],
     distanceKm: value.distanceMeters / 1000, officialDistanceMeters: value.officialDistanceMeters as number | null,
     durationMinutes: value.durationSeconds === null ? null : (value.durationSeconds as number) / 60,
-    elevationGainMeters: null, peakElevationMeters: null, steepRatioPercent: null,
+    // 상승·최고 고도는 코스 DEM 분석값(m). 분석이 없으면 null → 카드에 「—」
+    elevationGainMeters: roundedOrNull(value.elevationGainMeters), peakElevationMeters: roundedOrNull(value.maxElevationMeters),
+    steepRatioPercent: null,
     analysisStatus: "pending", detailAvailable: true, routeCoordinates: coordinates,
     routeSource: source as Course["routeSource"],
     guide: (guide ?? null) as Course["guide"],

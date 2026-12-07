@@ -30,7 +30,8 @@ public class CourseRouteRepository {
                    COALESCE(r.check_note, '') AS check_note,
                    s.source_name, s.provider_name, s.source_url, s.source_version, c.source_record_id,
                    g.official_course_id, g.route_label AS guide_route_label, g.difficulty_grade,
-                   g.source_url AS guide_source_url, g.checked_on
+                   g.source_url AS guide_source_url, g.checked_on,
+                   a.elevation_gain_meters, a.max_elevation_meters
             FROM course c JOIN mountain m ON m.mountain_id = c.mountain_id
             JOIN data_source s ON s.source_id = c.source_id
             LEFT JOIN course_route_metadata r ON r.course_id = c.course_id
@@ -38,6 +39,16 @@ public class CourseRouteRepository {
                 AND g.route_source_hash = c.source_hash AND g.distance_meters = c.official_distance_meters
                 AND g.duration_seconds = c.official_duration_seconds
                 AND c.course_difficulty = CASE g.difficulty_grade WHEN '하' THEN 'BEGINNER' WHEN '중' THEN 'INTERMEDIATE' WHEN '상' THEN 'EXPERT' END
+            -- 상승 고도·최고 고도: 지금 코스 버전·경로로 계산한 최신 DEM 분석만 쓴다. 없거나 경로가 바뀌었으면 null
+            LEFT JOIN LATERAL (
+                SELECT ca.elevation_gain_meters, ca.max_elevation_meters
+                FROM course_analysis ca
+                WHERE ca.course_id = c.course_id AND ca.course_version = c.course_version
+                  AND ca.quality_status IN ('AVAILABLE', 'PARTIAL')
+                  AND ST_AsGeoJSON(ca.analyzed_course_geometry, 9)::jsonb = ST_AsGeoJSON(c.course_geometry, 9)::jsonb
+                ORDER BY ca.calculated_at DESC NULLS LAST, ca.analysis_id DESC
+                LIMIT 1
+            ) a ON TRUE
             """;
 
     public List<CourseRouteResponse> findCatalog(String mountainKey) {
@@ -57,6 +68,7 @@ public class CourseRouteRepository {
                     rs.getString("course_name"), rs.getInt("course_version"), rs.getString("route_label"),
                     rs.getDouble("distance_meters"), rs.getObject("official_distance_meters", Double.class),
                     rs.getObject("official_duration_seconds", Integer.class), rs.getString("course_difficulty"),
+                    rs.getObject("elevation_gain_meters", Double.class), rs.getObject("max_elevation_meters", Double.class),
                     new CourseRouteResponse.Geometry("LineString", List.copyOf(coordinates)),
                     new CourseRouteResponse.Source(rs.getString("source_name"), rs.getString("provider_name"),
                             rs.getString("source_url"), rs.getString("source_version"), rs.getString("source_record_id"),
