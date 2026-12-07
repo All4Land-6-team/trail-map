@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { createPortal } from 'react-dom'
 import { Marker, MercatorCoordinate, type CameraOptions, type LngLatBoundsLike, type MapLibreMap } from 'maplibre-gl'
 import BaseMap, { type MapRoute } from '../../../components/map/BaseMap'
-import { CurrentLocationMarker, MapAction, MapCompassAction, MapLayerAction, MapRecenterCompassAction, MountainMarker, SpotMarker, supportsTerrain, type MapDimension, type TerrainStatus } from '../../../components/map'
+import { CurrentLocationMarker, MapAction, MapLayerAction, MapRecenterCompassAction, MountainMarker, SpotMarker, supportsTerrain, type MapDimension, type TerrainStatus } from '../../../components/map'
 import mountainFlag from '../../../assets/icons/mountain-flag.svg'
 import { Icon } from '../../../components/common/Icon'
 import type { CommunitySpotTargetType, Coordinate, SpotType } from '../../../types/community'
@@ -584,7 +584,6 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
         onClick={() => onCourseSpotsOnlyChange?.(!courseSpotsOnly)} />}
     </div>}
     {showMapLayers && <div className="community-map__location af-map-tool-stack">
-      <MapCompassAction />
       <MapRecenterCompassAction key={`${mountainId ?? ''}:${cameraKey ?? ''}:${focusTarget?.request ?? ''}`} map={map} onRecenter={() => {
         if (!map) return
         const { visibleCenter, mapHeight } = visibleMapArea(map)
