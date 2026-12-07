@@ -55,7 +55,7 @@
   width: calc(100% - 32px);
 }
 .cart-map-actions { z-index: 5; }
-.cart-map-actions .af-map-action {
+.cart-map-actions .af-map-action, .cart-map-location .af-map-action {
   width: var(--map-tool-size);
   height: var(--map-tool-size);
   border: 0;
@@ -118,8 +118,10 @@
 .cart-compare-screen, .cart-selection-screen { min-height: 0; --cart-nav-height: calc(72px + env(safe-area-inset-bottom)); --map-sheet-nav-height: var(--cart-nav-height); --map-sheet-side-padding: 18px; }
 :is(.cart-compare-screen, .cart-selection-screen) .cart-bottom-nav { height: var(--cart-nav-height); padding-bottom: env(safe-area-inset-bottom); }
 :is(.cart-compare-screen, .cart-selection-screen) .cart-map-topbar { top: calc(16px + env(safe-area-inset-top)); }
-:is(.cart-compare-screen, .cart-selection-screen) .cart-map-actions { top: calc(128px + env(safe-area-inset-top)); right: 17px; }
-@media (max-height: 720px) { :is(.cart-compare-screen, .cart-selection-screen) .cart-map-actions { top: calc(122px + env(safe-area-inset-top)); } }
+/* 상단 바(16px + 55px) 바로 아래 8px에 둔다. */
+:is(.cart-compare-screen, .cart-selection-screen) .cart-map-actions { top: calc(79px + env(safe-area-inset-top)); right: 17px; }
+/* 제자리 버튼은 바텀시트 바로 위 8px에 둔다. */
+:is(.cart-compare-screen, .cart-selection-screen) .cart-map-location { z-index: 5; top: auto; right: 17px; bottom: calc(var(--map-sheet-inset, 312px) + 8px); }
 :is(.cart-compare-screen, .cart-selection-screen) .snapping-map-sheet {
   bottom: var(--cart-nav-height);
   overflow: hidden;

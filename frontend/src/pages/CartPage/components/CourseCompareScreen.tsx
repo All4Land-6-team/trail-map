@@ -8,6 +8,7 @@ import { BUKHANSAN_CENTER } from "../data";
 import type { CartCourse, ElevationChartSeries } from "../types";
 import { CourseElevationChart } from "./CourseElevationChart";
 import { useSnappingMapSheet } from "../../../hooks/useSnappingMapSheet";
+import { useMapSheetInset } from "../../../hooks/useMapSheetInset";
 import type { CourseComparisonState } from "../../../types/courseAnalysis";
 import { analysisQualityLabel, type ComparisonCourseView } from "../../../utils/courseComparison";
 import { ComparisonAnalysisStatus } from "./ComparisonAnalysisStatus";
@@ -67,6 +68,8 @@ export function CourseCompareScreen({
   useEffect(() => fitCourses(0), [fitCourses]);
   const mountainName = analysisState.status === 'success' ? analysisState.data.mountainName : courses[0]?.mountain ?? '산';
 
+  useMapSheetInset(rootRef, { sheetSelector: ".cart-compare-sheet" });
+
   return (
     <main ref={rootRef} className="cart-screen cart-map-screen cart-compare-screen" style={style}>
       <BaseMap
@@ -93,6 +96,8 @@ export function CourseCompareScreen({
           aria-busy={terrainEnabled && terrainStatus === "loading"}
           disabled={terrainEnabled && terrainStatus !== "ready"}
           onDimensionModeChange={() => setDimension(current => current === "2D" ? "3D" : "2D")} />
+      </div>
+      <div className="cart-map-location af-map-tool-stack" aria-label="지도 위치">
         <MapRecenterCompassAction map={map} recenterLabel="비교 코스 전체 보기" onRecenter={() => fitCourses(500)} />
       </div>
 
