@@ -1,11 +1,10 @@
-import { Checkbox } from "../../../components/common/Checkbox";
 import { CourseProfileChart } from "../../../components/chart/CourseProfileChart";
 import { ReviewCarousel } from "../../../components/review/ReviewCarousel";
 import { EmptyState } from "../../../components/feedback";
-import type { CourseDetailData, ProfileVisibility } from "../../../types/courseDetail";
+import type { CourseDetailData } from "../../../types/courseDetail";
 import type { CourseAnalysisState } from "../../../types/courseAnalysis";
 import type { CommunityReview } from "../../../types/community";
-import { PROFILE_SLOPE_WINDOW_METERS, formatProfileValue, profileSlopeDirection,
+import { PROFILE_SLOPE_COLORS, PROFILE_SLOPE_LEVEL_LABELS, formatProfileValue, profileSlopeDirection, profileSlopeLevel,
   type courseProfilePlot, type detailAnalysisView, type ProfileSelection } from "../../../utils/courseDetailAnalysis";
 import { CourseAnalysisStatus } from "./CourseAnalysisStatus";
 import { CourseBasicInfo } from "./CourseBasicInfo";
@@ -18,44 +17,45 @@ type Props = {
   onRetryAnalysis: () => void;
   reviews: readonly CommunityReview[];
   reviewTotal: number;
-  visibility: ProfileVisibility;
   plot: ReturnType<typeof courseProfilePlot>;
   selection: ProfileSelection | null;
   mapLinked: boolean;
   onSelect: (index: number) => void;
-  onToggle: (key: keyof ProfileVisibility) => void;
   onReviewsOpen?: () => void;
 };
 export function CourseAnalysis({ data, analysisState, analysisView, onRetryAnalysis, reviews, reviewTotal,
-  visibility, plot, selection, mapLinked, onSelect, onToggle, onReviewsOpen }: Props) {
+  plot, selection, mapLinked, onSelect, onReviewsOpen }: Props) {
   const { course } = data;
   const { analysis, samples, development } = analysisView;
   const metrics = analysis?.metrics;
   const sample = selection?.sample;
   const active = selection?.activeSteepSection;
+  const slope = selection?.slopeSection?.slopePercent ?? null;
+  const slopeLevel = slope === null ? null : profileSlopeLevel(slope);
   return <div className="course-analysis" role="tabpanel" id="course-analysis-panel" aria-label="코스 상세">
     <header className="course-analysis__intro">
       <h1>{course.name}</h1>
-      <p>{!course.routeSource && <>{formatProfileValue(metrics?.distanceMeters == null ? null : metrics.distanceMeters / 1000, "km", 2)}{" · "}</>}
-        {"상승 "}{formatProfileValue(metrics?.elevationGainMeters, "m")}
-        {" · 급경사 비중 "}{steepRatioGrade(metrics?.steepSectionRatioPercent)}</p>
+      <p className="course-analysis__tags">
+        {!course.routeSource && <span>{formatProfileValue(metrics?.distanceMeters == null ? null : metrics.distanceMeters / 1000, "km", 2)}</span>}
+        <span>상승 {formatProfileValue(metrics?.elevationGainMeters, "m", 0)}</span>
+        <span className="course-analysis__tag--steep">급경사 비중 {steepRatioGrade(metrics?.steepSectionRatioPercent)}</span>
+      </p>
     </header>
     {course.routeSource && <CourseBasicInfo course={course} />}
     <CourseAnalysisStatus state={analysisState} development={development} onRetry={onRetryAnalysis} />
     <section className="course-analysis__profile" aria-label="코스 프로필">
-      <div className="course-analysis__heading"><h2>코스 프로필</h2><span>최고 {formatProfileValue(metrics?.maxElevationMeters, "m")}</span></div>
+      <div className="course-analysis__heading"><h2>코스 프로필</h2><span>최고 {formatProfileValue(metrics?.maxElevationMeters, "m", 0)}</span></div>
       {selection && sample ? <>
-        <div className="course-profile-options">
-          <Checkbox label="고도" showLabel checked={visibility.elevation} containerClassName="course-profile-options__elevation" onChange={() => onToggle("elevation")} />
-          <Checkbox label="경사도" showLabel checked={visibility.slope} containerClassName="course-profile-options__slope" onChange={() => onToggle("slope")} />
-        </div>
         <dl className="course-profile-readout" aria-label="그래프 선택 위치 값">
-          <div><dt>거리</dt><dd>{formatProfileValue(sample.distanceKm, "km", 2)}</dd></div>
-          {visibility.elevation && <div><dt>고도</dt><dd>{formatProfileValue(sample.elevationMeters, "m")}</dd></div>}
-          {visibility.slope && <div className="course-profile-readout__slope"><dt>평균 경사 ({PROFILE_SLOPE_WINDOW_METERS}m)</dt>
-            <dd>{formatProfileValue(selection.slopeSection?.slopePercent, "%")}</dd></div>}
+          <div><dt>고도</dt><dd>{sample.elevationMeters === null ? "—" : <>{formatProfileValue(sample.elevationMeters, "", 0).trim()}<small>m</small></>}</dd></div>
+          <div className="course-profile-readout__slope" data-slope-level={slopeLevel ?? undefined}
+            style={slopeLevel ? { ["--slope-color" as string]: PROFILE_SLOPE_COLORS[slopeLevel] } : undefined}>
+            <dt>경사</dt>
+            <dd>{slope === null ? "—" : <>{slope > 0 ? "+" : ""}{formatProfileValue(slope, "%")}</>}
+              {slopeLevel && <span className="course-profile-readout__badge">{PROFILE_SLOPE_LEVEL_LABELS[slopeLevel]}</span>}</dd>
+          </div>
         </dl>
-        <CourseProfileChart samples={samples} selection={selection} plot={plot} visibility={visibility} onSelect={onSelect} />
+        <CourseProfileChart samples={samples} selection={selection} plot={plot} onSelect={onSelect} />
         {active && <p className="course-profile-selection" aria-live="polite">
           {active.startKm.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}–{formatProfileValue(active.endKm, 'km', 2)}
           {' · '}{profileSlopeDirection(active.slopePercent)} {formatProfileValue(Math.abs(active.slopePercent), '%')}

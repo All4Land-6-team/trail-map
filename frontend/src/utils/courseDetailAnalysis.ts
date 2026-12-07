@@ -133,7 +133,39 @@ export function courseProfilePlot(samples: readonly CourseProfileSample[], thres
   const steepThreshold = threshold !== null && Number.isFinite(threshold) && threshold > 0 ? threshold : null;
   const steepBoundaries = steepThreshold === null ? [] : [steepThreshold, -steepThreshold].filter(boundary =>
     slopeSections.some(({ slopePercent }) => boundary > 0 ? slopePercent >= boundary : slopePercent <= boundary));
-  return { slopeSections, highlightedSections: topSteepProfileSections(slopeSections, steepThreshold), steepBoundaries };
+  return { slopeSections, highlightedSections: topSteepProfileSections(slopeSections, steepThreshold), steepBoundaries,
+    colorRuns: profileColorRuns(slopeSections) };
+}
+
+export type ProfileSlopeLevel = 'easy' | 'mid' | 'hard' | 'steep';
+export const PROFILE_SLOPE_LEVELS: readonly ProfileSlopeLevel[] = ['easy', 'mid', 'hard', 'steep'];
+export const PROFILE_SLOPE_LEVEL_LABELS: Record<ProfileSlopeLevel, string> = { easy: '완만', mid: '보통', hard: '가파름', steep: '급경사' };
+/** 숲길 색 조합. 프로필 그래프와 상세 지도 코스선이 같은 색을 쓴다. */
+export const PROFILE_SLOPE_COLORS: Record<ProfileSlopeLevel, string> = {
+  easy: '#2e9e6a', mid: '#e0a526', hard: '#e0702a', steep: '#c8382b',
+};
+
+/** 색 단계는 분석의 급경사 기준과 별개로 10%마다 고정한다. 내리막은 완만에 포함하고, 한국 등산로는 20%대가 흔해 빨강은 30% 이상에만 쓴다. */
+export function profileSlopeLevel(slopePercent: number): ProfileSlopeLevel {
+  if (slopePercent < 10) return 'easy';
+  if (slopePercent < 20) return 'mid';
+  return slopePercent < 30 ? 'hard' : 'steep';
+}
+
+export type ProfileColorRun = { startKm: number; endKm: number; level: ProfileSlopeLevel };
+/** 색이 100m마다 바뀌지 않도록 이어진 이웃 구간과 1:2:1로 평균한 경사로 단계를 정하고, 같은 단계는 하나로 묶는다. */
+export function profileColorRuns(sections: readonly SlopeSection[]): ProfileColorRun[] {
+  const touches = (a: SlopeSection | undefined, b: SlopeSection | undefined) => !!a && !!b && Math.abs(a.endKm - b.startKm) < 1e-9;
+  const runs: ProfileColorRun[] = [];
+  sections.forEach((section, i) => {
+    const before = touches(sections[i - 1], section) ? sections[i - 1] : section;
+    const after = touches(section, sections[i + 1]) ? sections[i + 1] : section;
+    const level = profileSlopeLevel((before.slopePercent + 2 * section.slopePercent + after.slopePercent) / 4);
+    const last = runs.at(-1);
+    if (last && last.level === level && Math.abs(last.endKm - section.startKm) < 1e-9) last.endKm = section.endKm;
+    else runs.push({ startKm: section.startKm, endKm: section.endKm, level });
+  });
+  return runs;
 }
 
 /** 지도에서 누른 구간의 중앙이나 구간 경계를 원본 프로필의 인접 좌표 사이에서 찾는다. */
@@ -178,13 +210,27 @@ export function profileMatchesCourseRoute(course: Course | null, analysis: Cours
 /** 그래프에 쓰는 거리 경계로 LineString을 자르고 그 사이 원본 굴곡 좌표는 그대로 넣는다. */
 export function steepProfilePaths(samples: readonly CourseProfileSample[], sections: readonly SlopeSection[]): SteepProfilePath[] {
   return sections.flatMap((section, id) => {
-    const start = profileSampleAtDistance(samples, section.startKm);
-    const end = profileSampleAtDistance(samples, section.endKm);
-    if (!start || !end || start.elevationMeters === null || end.elevationMeters === null) return [];
-    const middle = samples.filter(point => point.distanceKm > section.startKm && point.distanceKm < section.endKm);
-    if (middle.some(point => point.elevationMeters === null || point.slopePercent === null)) return [];
-    return [{ id, section, coordinates: [start.coordinate, ...middle.map(point => point.coordinate), end.coordinate] }];
+    const coordinates = profilePathBetween(samples, section.startKm, section.endKm);
+    return coordinates ? [{ id, section, coordinates }] : [];
   });
+}
+
+export type SlopeColorPath = { level: ProfileSlopeLevel; color: string; coordinates: CourseProfileSample['coordinate'][] };
+/** 그래프의 경사 색 구간을 같은 거리 경계로 잘라 지도 코스선에 칠할 선으로 만든다. */
+export function slopeColorPaths(samples: readonly CourseProfileSample[], runs: readonly ProfileColorRun[]): SlopeColorPath[] {
+  return runs.flatMap(run => {
+    const coordinates = profilePathBetween(samples, run.startKm, run.endKm);
+    return coordinates ? [{ level: run.level, color: PROFILE_SLOPE_COLORS[run.level], coordinates }] : [];
+  });
+}
+
+function profilePathBetween(samples: readonly CourseProfileSample[], startKm: number, endKm: number) {
+  const start = profileSampleAtDistance(samples, startKm);
+  const end = profileSampleAtDistance(samples, endKm);
+  if (!start || !end || start.elevationMeters === null || end.elevationMeters === null) return null;
+  const middle = samples.filter(point => point.distanceKm > startKm && point.distanceKm < endKm);
+  if (middle.some(point => point.elevationMeters === null || point.slopePercent === null)) return null;
+  return [start.coordinate, ...middle.map(point => point.coordinate), end.coordinate];
 }
 
 export function profileSlopeDirection(value: number | null | undefined) {
