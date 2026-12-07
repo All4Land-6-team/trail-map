@@ -103,6 +103,7 @@ TERRAIN_CACHE_MAX_AGE=PT1H
 로그인으로 발급한 `Authorization: Bearer {accessToken}` 헤더가 필요합니다. 상태는 `IN_PROGRESS`(등산 중) → `DESCENDING`(하산 중) → `COMPLETED`(완료) 순서로만 바뀝니다.
 
 - `POST /api/v1/hike-records`: `{"scheduleId"}`로 오늘 일정의 등산을 시작합니다. 시작 시각과 그 시점의 코스 번호·버전·경로를 저장합니다. 오늘이 아닌 일정(`HIKE_409_2`), 이미 기록이 있는 일정(`HIKE_409_3`), 진행 중인 등산이 있을 때(`HIKE_409_4`)는 시작할 수 없습니다.
+- `GET /api/v1/hike-records`: 종료한 기록 목록을 최근에 시작한 것부터 조회합니다(내 등산 기록 탭 REC-04). 일정 날짜, 산·코스 이름, 시작·종료 시각, 이동 거리, 소요 시간을 주고 이동 경로는 넣지 않습니다.
 - `GET /api/v1/hike-records/active`: 진행 중인 기록을 조회합니다. 없으면 `data`가 `null`입니다.
 - `GET /api/v1/hike-records/{hikeRecordId}`: 상태, 시작·종료 시각, 이동 거리, 소요 시간, 이동 경로 좌표(`[경도, 위도]` 목록)를 조회합니다.
 - `POST /api/v1/hike-records/{hikeRecordId}/positions`: 기기가 모은 GPS 위치 묶음(`longitude`, `latitude`, `recordedAt`, `accuracyMeters`, 최대 500개)을 이동 경로(`traveled_path`, LineString)에 이어 붙이고 이동 거리를 갱신합니다. 측정 시각 순으로 정렬하고, 정확도가 50m보다 나쁜 위치와 직전 위치에서 5m 미만 움직인 위치는 뺍니다.

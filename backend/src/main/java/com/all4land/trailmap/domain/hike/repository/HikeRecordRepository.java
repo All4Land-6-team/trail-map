@@ -1,5 +1,8 @@
 package com.all4land.trailmap.domain.hike.repository;
 
+import com.all4land.trailmap.domain.hike.dto.response.HikeRecordSummaryResponse;
+import java.time.LocalDate;
+
 import com.all4land.trailmap.domain.hike.dto.response.HikeScheduleRecordResponse;
 import com.all4land.trailmap.domain.hike.entity.HikeRecordStatus;
 import lombok.RequiredArgsConstructor;
@@ -137,6 +140,36 @@ public class HikeRecordRepository {
     }
 
     /** 사용자의 진행 중(등산 중·하산 중) 기록. uq_hike_record_active_user로 최대 1개다. */
+    /**
+     * 내 등산 기록 탭(REC-04): 종료한 기록을 최근에 시작한 것부터. 이동 경로는 읽지 않는다.
+     * 일정이 지워진 기록은 캘린더·기록 상세(일정 날짜로 찾음)에서 열 수 없으므로 뺀다.
+     */
+    public List<HikeRecordSummaryResponse> findCompletedSummaries(Long userId) {
+        return jdbcTemplate.query("""
+                SELECT r.hike_record_id, r.schedule_id,
+                       (s.scheduled_starts_at AT TIME ZONE 'Asia/Seoul')::date AS schedule_date,
+                       r.course_id, c.course_name, m.mountain_name,
+                       r.started_at, r.ended_at, r.traveled_distance_meters, r.actual_duration_seconds
+                FROM hike_record r
+                JOIN hike_schedule s ON s.schedule_id = r.schedule_id
+                JOIN course c ON c.course_id = r.course_id
+                JOIN mountain m ON m.mountain_id = c.mountain_id
+                WHERE r.user_id = :userId AND r.hike_status = 'COMPLETED' AND r.deleted_at IS NULL
+                  AND s.deleted_at IS NULL
+                ORDER BY r.started_at DESC, r.hike_record_id DESC
+                """, new MapSqlParameterSource("userId", userId), (rs, rowNumber) -> new HikeRecordSummaryResponse(
+                rs.getLong("hike_record_id"),
+                rs.getLong("schedule_id"),
+                rs.getObject("schedule_date", LocalDate.class),
+                rs.getLong("course_id"),
+                rs.getString("course_name"),
+                rs.getString("mountain_name"),
+                rs.getObject("started_at", OffsetDateTime.class),
+                rs.getObject("ended_at", OffsetDateTime.class),
+                rs.getObject("traveled_distance_meters", Double.class),
+                rs.getObject("actual_duration_seconds", Integer.class)));
+    }
+
     public Optional<HikeRecordRow> findActive(Long userId) {
         return jdbcTemplate.query(RECORD_SELECT_SQL + """
                         WHERE user_id = :userId AND deleted_at IS NULL AND hike_status IN ('IN_PROGRESS', 'DESCENDING')

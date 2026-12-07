@@ -44,6 +44,11 @@ function sampleWalk(path: LngLat[]): LngLat[] {
 /** REC-03 등산 기록 상세 (`#hikes/record?date=YYYY-MM-DD`). 진입: REC-01 완료한 등산 카드 · 등산 기록 보기 */
 export function HikeRecordPage() {
   const [date] = useState(() => readHashParams().get("date") ?? "");
+  // 기록 탭(REC-04)에서 열었으면 뒤로 가기는 그때 보던 기간의 기록 탭으로 돌아간다.
+  const [fromRecords] = useState(() => {
+    const params = readHashParams();
+    return params.get("from") === "records" ? { period: params.get("period") ?? "year" } : undefined;
+  });
   const schedule = useHikeSchedules().find(item => item.date === date);
   const record = useScheduleRecord(schedule);
   const scheduleCourse = useScheduleCourse(schedule);
@@ -62,7 +67,7 @@ export function HikeRecordPage() {
   // 이 기록으로 작성한 후기. 산·코스 후기를 이미 썼으면 후기 유형 선택에서 막는다.
   const recordReviews = useRecordReviews(hikeRecordId);
   const [pickingReview, setPickingReview] = useState(false);
-  const backToCalendar = () => navigate(hikePaths.calendar(date || undefined));
+  const backToCalendar = () => navigate(fromRecords ? hikePaths.records(fromRecords.period) : hikePaths.calendar(date || undefined));
 
   if (!schedule || record?.status !== "COMPLETED") return <div className="hike-page hike-record-page">
     <TopBar title="등산 기록" showAction={false} onBack={backToCalendar} />
@@ -141,7 +146,7 @@ export function HikeRecordPage() {
     <BottomNavigation className="hike-page__nav" active="myHikes" onNavigate={navigateTab} />
 
     {pickingReview && <ReviewKindPicker reviewed={reviewed} onClose={() => setPickingReview(false)}
-      onSelect={kind => { setPickingReview(false); openReviewWriting(kind, mountainId, hikePaths.record(date)); }} />}
+      onSelect={kind => { setPickingReview(false); openReviewWriting(kind, mountainId, hikePaths.record(date, fromRecords)); }} />}
   </div>;
 }
 

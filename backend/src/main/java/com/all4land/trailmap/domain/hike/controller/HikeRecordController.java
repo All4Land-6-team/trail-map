@@ -5,6 +5,7 @@ import com.all4land.trailmap.domain.hike.dto.request.HikeRecordFinishRequest;
 import com.all4land.trailmap.domain.hike.dto.request.HikeRecordStartRequest;
 import com.all4land.trailmap.domain.hike.dto.response.HikePositionsResponse;
 import com.all4land.trailmap.domain.hike.dto.response.HikeRecordResponse;
+import com.all4land.trailmap.domain.hike.dto.response.HikeRecordSummaryResponse;
 import com.all4land.trailmap.domain.hike.dto.response.HikeRecordReviewsResponse;
 import com.all4land.trailmap.domain.hike.service.HikeRecordService;
 import com.all4land.trailmap.global.response.SuccessResponse;
@@ -19,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/v1/hike-records")
 @RequiredArgsConstructor
@@ -32,6 +35,12 @@ public class HikeRecordController {
             @Valid @RequestBody HikeRecordStartRequest request
     ) {
         return response(SuccessResponse.created(hikeRecordService.start(userId, request)));
+    }
+
+    /** 내 등산 기록 탭(REC-04): 종료한 기록 목록(최신순, 이동 경로 제외). */
+    @GetMapping
+    public ResponseEntity<SuccessResponse<List<HikeRecordSummaryResponse>>> getCompletedRecords(@CurrentUserId Long userId) {
+        return response(SuccessResponse.ok(hikeRecordService.getCompletedRecords(userId)));
     }
 
     @GetMapping("/active")
