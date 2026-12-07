@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { findCourse } from "../api/hikeMock";
 import { requestCourseRoutes } from "../api/courseRoutes";
-import { loadCourseFacilities } from "../api/courseFacilities";
-import type { CourseFacilityType } from "../types/facility";
+import { communityApi } from "../api/community";
 import type { HikeCourse, HikeSchedule, HikeSpot, LngLat } from "../types/hike";
 import { routeFromResponse } from "../utils/activeHike";
+import { toHikeCourseSpots } from "../utils/hikeCourseSpots";
 
 export type ScheduleCourse = Pick<HikeCourse, "mountainName" | "courseName" | "route" | "spots" | "sunset"
   | "maxAltitudeM" | "averageSlopePercent"> & {
@@ -20,18 +20,12 @@ type LoadedRoute = { courseId: number; route: LngLat[]; mountainKey?: string; du
 const NO_SPOTS: HikeSpot[] = [];
 type LoadedSpots = { courseId: number; spots: HikeSpot[] };
 
-const FACILITY_SPOT_KINDS: ReadonlyArray<[CourseFacilityType, HikeSpot["kind"], string]> = [
-  ["RESTROOM", "restroom", "화장실"], ["DRINKING_WATER", "water", "음수대"], ["SHELTER", "shelter", "쉼터"],
-];
-
-/** 코스 주변 공식 시설(화장실·음수대·쉼터)을 지도 스팟으로 받는다. 종류별로 실패해도 나머지는 표시한다. */
-async function loadFacilitySpots(courseId: number, signal: AbortSignal): Promise<HikeSpot[]> {
-  const results = await Promise.allSettled(FACILITY_SPOT_KINDS.map(([type, kind, label]) =>
-    loadCourseFacilities(courseId, { signal, type }).then(facilities => facilities.map((facility): HikeSpot => ({
-      id: `${kind}-${facility.facilityId}`, kind, name: facility.name ?? label,
-      position: [facility.longitude, facility.latitude],
-    })))));
-  return results.flatMap(result => result.status === "fulfilled" ? result.value : []);
+/**
+ * 코스에 연결된 공식 시설과 사용자 등록 스팟을 지도 스팟으로 받는다.
+ * 코스 탐색 지도·스팟 등록과 같은 API(`/courses/{코스}/spots/map`)라 세 화면에 같은 스팟이 보인다.
+ */
+async function loadCourseSpots(courseId: number, signal: AbortSignal): Promise<HikeSpot[]> {
+  return toHikeCourseSpots(await communityApi.courseSpots(String(courseId), signal));
 }
 
 function parseRoute(courseId: number, response: unknown): LoadedRoute {
@@ -46,7 +40,7 @@ function parseRoute(courseId: number, response: unknown): LoadedRoute {
 
 /**
  * 일정의 코스 (오늘의 등산 · 일정 상세). 예시 데이터에 있는 코스는 예시 코스를 쓰고,
- * 없으면 일정의 서버 코스 번호로 코스 경로 API에서 경로를, 시설 API에서 주변 시설을 받는다. 받기 전·실패 시 route는 비어 있다.
+ * 없으면 일정의 서버 코스 번호로 코스 경로 API에서 경로를, 코스 스팟 API에서 시설·사용자 스팟을 받는다. 받기 전·실패 시 route는 비어 있다.
  */
 export function useScheduleCourse(schedule: HikeSchedule | undefined): ScheduleCourse | undefined {
   const fixture = schedule ? findCourse(schedule.courseId) : undefined;
@@ -60,7 +54,7 @@ export function useScheduleCourse(schedule: HikeSchedule | undefined): ScheduleC
     requestCourseRoutes(`courses/${serverCourseId}/route`, controller.signal)
       .then(response => setLoaded(parseRoute(serverCourseId, response)))
       .catch(() => { if (!controller.signal.aborted) setLoaded({ courseId: serverCourseId, route: [], durationMinutes: null }); });
-    loadFacilitySpots(serverCourseId, controller.signal)
+    loadCourseSpots(serverCourseId, controller.signal)
       .then(spots => { if (!controller.signal.aborted) setLoadedSpots({ courseId: serverCourseId, spots }); })
       .catch(() => undefined);
     return () => controller.abort();
