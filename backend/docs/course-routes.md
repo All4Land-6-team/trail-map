@@ -58,11 +58,14 @@ java -jar build/libs/trail-map-backend-0.0.1-SNAPSHOT.jar \
 
 공통 필드: `courseId`, `mountainId`, `mountainKey`, `courseName`, `courseVersion`,
 `routeLabel`, `distanceMeters`, `officialDistanceMeters`, `durationSeconds`, `difficulty`,
+`elevationGainMeters`, `maxElevationMeters`,
 `geometry: {type: "LineString", coordinates: [[경도, 위도], ...]}`,
 `source: {name, provider, url, version, recordId, validationStatus, checkNote}`.
 
 `distanceMeters`는 현재 geometry의 PostGIS geography 길이(m)이며 3D 산행 거리가 아니다.
 `officialDistanceMeters`는 별도 안내 거리, `durationSeconds`는 초, 미확인 난이도·시간은 null이다.
+`elevationGainMeters`(누적 상승 고도)·`maxElevationMeters`(최고 고도)는 m 단위로, 지금 코스 버전·경로로
+계산한 최신 DEM 분석(`course_analysis`, 품질 AVAILABLE·PARTIAL)에서 가져온다. 분석이 없거나 경로가 바뀌었으면 null이다.
 등록 전 목록은 빈 배열이며 시드/가짜 경로로 대체하지 않는다. 기존 메타데이터 없는 코스는
 `validationStatus=UNKNOWN`, 산 키는 기존 산 `source_record_id` 또는 DB ID 문자열이다.
 알 수 없는 코스는 404, 양수가 아닌 ID/지원하지 않는 산 키/누락된 산 키는 400이다.
