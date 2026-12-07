@@ -12,7 +12,3 @@
   position: absolute; top: 50%; right: 16px; min-height: 28px; padding: 0 11px;
   font: 700 10px/14px "Noto Sans KR", sans-serif; transform: translateY(-50%);
 }
-
-/* 필터 칩: 코스 목록 지도와 같은 간격·크기 (상단 바 아래 5px, 좌우 16px, 칩 31px·안쪽 9px·간격 5px) */
-.hike-today-page .af-spot-filters { gap: 5px; margin-top: -6px; padding: 0 16px; }
-.hike-today-page .af-spot-filters .af-chip { height: 31px; min-height: 31px; padding: 0 9px; }
