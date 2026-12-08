@@ -15,9 +15,9 @@ import type { CommunityReview } from "../../types/community";
 import { homePaths, navigateFromHome } from "../../routes/homeRoutes";
 import { setCourseSaved, useSavedCourseIds } from "../../store/courseSelectionStore";
 import type { CourseRequest } from "../../types/course";
-import type { CourseDetailView, CourseFacilitiesState, CourseFoodPlace, CourseSpot, CourseSpotRequest, ProfileVisibility } from "../../types/courseDetail";
-import { courseSpotAction, isFoodSpot, nearestProfileIndex, selectCourseSpots, toggleProfileMetric } from "../../utils/courseProfile";
-import { courseProfilePlot, detailAnalysisView, detailRouteLabel, profileMatchesCourseRoute, selectCourseProfile, steepProfilePaths } from "../../utils/courseDetailAnalysis";
+import type { CourseDetailView, CourseFacilitiesState, CourseFoodPlace, CourseSpot, CourseSpotRequest } from "../../types/courseDetail";
+import { courseSpotAction, isFoodSpot, nearestProfileIndex, selectCourseSpots } from "../../utils/courseProfile";
+import { courseProfilePlot, detailAnalysisView, detailRouteLabel, profileMatchesCourseRoute, selectCourseProfile, slopeColorPaths, steepProfilePaths } from "../../utils/courseDetailAnalysis";
 import { steepSlopeThreshold } from "../../utils/courseComparison";
 import { useCourseAnalysis } from "./hooks/useCourseAnalysis";
 import { CourseAnalysis } from "./components/CourseAnalysis";
@@ -50,7 +50,6 @@ export function CourseDetailPage({ mountainId, courseId, view = DEFAULT_VIEW, ha
   const { state, toast, notify, retry } = useCourseDetail(request);
   const { rootRef, mapBottomInset, handleProps, ensureInitialHeight } = useDetailSheet();
   const tabsRef = useRef<HTMLDivElement>(null);
-  const [visibility, setVisibility] = useState<ProfileVisibility>({ elevation: true, slope: true });
   const [selection, setSelection] = useState<{ key: string; index: number; distanceKm?: number } | null>(null);
   const [communityCourse, setCommunityCourse] = useState<CommunityCourseDto | null>(null);
   const [communityReviews, setCommunityReviews] = useState<CommunityReviewDto[]>([]);
@@ -94,6 +93,7 @@ export function CourseDetailPage({ mountainId, courseId, view = DEFAULT_VIEW, ha
   const mapLinked = !data?.course.routeSource || matchesRoute;
   const linkedSections = useMemo(() => matchesRoute && view.tab === "analysis"
     ? steepProfilePaths(samples, plot.highlightedSections) : [], [matchesRoute, view.tab, samples, plot.highlightedSections]);
+  const slopePaths = useMemo(() => matchesRoute ? slopeColorPaths(samples, plot.colorRuns) : [], [matchesRoute, samples, plot.colorRuns]);
   const reviewExcerpts: CommunityReview[] = communityReviews.map(review => ({
     id: String(review.reviewId), kind: "course" as const, targetId: String(review.targetId), content: review.content,
     photos: review.photoUrls, rating: review.rating ?? undefined, author: review.author, createdAt: review.createdAt,
@@ -153,11 +153,6 @@ export function CourseDetailPage({ mountainId, courseId, view = DEFAULT_VIEW, ha
   }, [courseId, mountainId]);
 
   function changeView(next: CourseDetailView) { navigateFromHome(courseDetailPath(request, next, returnTo)); }
-  function toggleMetric(key: keyof ProfileVisibility) {
-    const next = toggleProfileMetric(visibility, key);
-    if (next === visibility) notify("고도 또는 경사도 중 하나는 선택해 주세요.");
-    else setVisibility(next);
-  }
   async function save() {
     if (!data) return;
     try {
@@ -207,7 +202,7 @@ export function CourseDetailPage({ mountainId, courseId, view = DEFAULT_VIEW, ha
           onSelect={() => {}} onNotify={notify} summitCoordinate={mapLinked ? summitCoordinate : null} summitLabel="최고 고도"
           dataLabel={detailRouteLabel(data.course, analysisState, analysisView)}
           profileSample={view.tab === "analysis" && mapLinked ? profileSelection?.sample : null}
-          steepSections={linkedSections} activeSteepId={activeSteepId} onSteepSectionSelect={selectMapSection}
+          slopePaths={slopePaths} steepSections={linkedSections} activeSteepId={activeSteepId} onSteepSectionSelect={selectMapSection}
           spots={view.tab === "spots" && view.category !== "food" ? spots : undefined}
           selectedSpotId={view.category === "food" ? osmFoodSpot?.id : view.spotId}
           focusSpotId={view.category === "food" ? undefined : view.spotId} showSpotLabels={view.category !== "all"}
@@ -231,8 +226,8 @@ export function CourseDetailPage({ mountainId, courseId, view = DEFAULT_VIEW, ha
             onValueChange={tab => changeView({ ...view, tab: tab === "spots" ? "spots" : "analysis" })} />
         </div>} content={view.tab === "analysis"
           ? <CourseAnalysis data={data} analysisState={analysisState} analysisView={analysisView} onRetryAnalysis={retryAnalysis}
-            reviews={reviewExcerpts} reviewTotal={reviewTotal} visibility={visibility} plot={plot} selection={profileSelection} mapLinked={mapLinked}
-            onSelect={index => setSelection({ key: selectionKey, index })} onToggle={toggleMetric} onReviewsOpen={onReviewsOpen ? () => onReviewsOpen(request) : undefined} />
+            reviews={reviewExcerpts} reviewTotal={reviewTotal} plot={plot} selection={profileSelection} mapLinked={mapLinked}
+            onSelect={index => setSelection({ key: selectionKey, index })} onReviewsOpen={onReviewsOpen ? () => onReviewsOpen(request) : undefined} />
           : <CourseSpots control={control} spots={spots} category={view.category}
             selectedId={view.category === "food" ? osmFoodSpot?.id : view.spotId}
             foodDetail={foodDetail.state} onRetryFoodDetail={foodDetail.retry}

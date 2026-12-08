@@ -62,10 +62,12 @@
 .community-map__custom-marker--point .community-map__custom-symbol { min-width:24px; width:24px; height:24px; padding:2px; color:#fff; background:var(--af-green); font-size:13px; font-weight:900; line-height:1; }
 .community-map__custom-label { max-width:100px; overflow:hidden; padding:3px 7px; border-radius:10px; color:var(--af-green-dark); background:#fff; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
 @media(prefers-reduced-motion:reduce) { :is(.community-page__map--main,.community-page__map--detail-course) :is(.community-map__marker--appearing,.community-map__marker--disappearing) .community-map__pin { animation:none; } }
-.community-map-filters { position:absolute; z-index:11; top:82px; left:12px; display:flex; width:calc(100% - 12px); gap:6px; overflow-x:auto; scrollbar-width:none; }
+/* 홈 코스 화면과 같게: 상단 바 바로 아래 5px, 칩 간격 5px, 칩 안쪽 여백 9px */
+.community-map-filters { position:absolute; z-index:11; top:calc(76px + env(safe-area-inset-top)); left:12px; display:flex; width:calc(100% - 12px); gap:5px; overflow-x:auto; scrollbar-width:none; }
 .community-map-filters::-webkit-scrollbar { display:none; }
-.community-map-filters .af-chip { flex:none; height:31px; padding-inline:14px; }
-.community-map { --community-map-control-top:calc(128px + env(safe-area-inset-top)); --community-map-control-size:38px; --community-map-control-gap:8px; --community-map-control-right:17px; }
+.community-map-filters .af-chip { flex:none; height:31px; padding-inline:9px; }
+/* 상단 바(16px + 55px) 바로 아래 8px에 둔다. */
+.community-map { --community-map-control-top:calc(79px + env(safe-area-inset-top)); --community-map-control-size:38px; --community-map-control-gap:8px; --community-map-control-right:17px; }
 .community-map__actions.af-map-tool-stack { z-index:4; top:var(--community-map-control-top); right:var(--community-map-control-right); }
 .community-map__actions .community-map__dimension.af-map-action { color:var(--af-green-dark); background:#fff; }
 .community-map__actions .community-map__dimension.af-map-action[aria-pressed="true"] { color:#fff; background:var(--af-green); }
@@ -75,7 +77,6 @@
 .community-map .base-map__compass { top:calc(var(--community-map-control-top) + 2 * (var(--community-map-control-size) + var(--community-map-control-gap))); right:var(--community-map-control-right); width:var(--community-map-control-size); height:var(--community-map-control-size); border-radius:13px; box-shadow:0 3px 5px rgb(23 71 54 / 10%); }
 .community-map__course-destination { position:relative; display:block; width:44px; height:44px; padding:0; border:0; color:var(--community-course-color); background:transparent; pointer-events:none; }
 .community-map__course-destination > span { position:absolute; top:50%; left:50%; width:21px; height:24px; transform:translate(-4px,-20px); font-size:26px; line-height:20px; text-shadow:1px 1px #fff,-1px -1px #fff; }
-@media (max-height:720px) { .community-map { --community-map-control-top:calc(122px + env(safe-area-inset-top)); } }
 .community-page__sheet { position:absolute; z-index:2; right:0; bottom:var(--community-nav-height); left:0; height:var(--community-sheet-height,auto); max-height:calc(var(--app-viewport-height) - var(--community-nav-height) - 170px); min-height:32px; overflow:hidden; padding:8px 20px 10px; border-radius:25px 25px 0 0; box-shadow:0 -8px 12px #173d320d; transition:var(--community-sheet-transition,none); }
 .community-page__sheet--map { gap:6px; }
 @media(prefers-reduced-motion:reduce) { .community-page__sheet { transition:none; } }
@@ -388,5 +389,4 @@
 @media(prefers-reduced-motion:reduce) { .community-page__toast { animation:none; } }
 @media(max-height:740px) { .community-page__sheet--detail-mountain { max-height:calc(var(--app-viewport-height) - var(--community-nav-height) - 200px); } }
 @media(max-height:620px) { .community-form-layout__scroll { padding-top:10px; } }
-@media(max-height:720px) { .community-map-filters { top:76px; } }
 @media(max-width:350px) { .community-page__sheet { padding-inline:14px; } .community-form-layout__scroll,.community-form-layout__action { padding-inline:14px; } }

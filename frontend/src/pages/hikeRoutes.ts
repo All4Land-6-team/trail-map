@@ -5,8 +5,12 @@ import { homePaths } from "../routes/homeRoutes";
 /** 내 등산 화면 주소 (Figma 화면 설계의 #hikes/... 주소) */
 export const hikePaths = {
   calendar: (date?: string) => date ? `hikes/calendar?date=${date}` : "hikes/calendar",
+  /** 내 등산 「기록」 탭(REC-04). period: week·month·year·all */
+  records: (period?: string) => period ? `hikes/calendar?view=records&period=${period}` : "hikes/calendar?view=records",
   detail: (date: string) => `hikes/detail?date=${date}`,
-  record: (date: string) => `hikes/record?date=${date}`,
+  /** 등산 기록 상세. 기록 탭에서 열면 fromRecords(그때 보던 기간)를 넘겨 뒤로 가기가 기록 탭으로 돌아간다. */
+  record: (date: string, fromRecords?: { period: string }) => fromRecords
+    ? `hikes/record?date=${date}&from=records&period=${fromRecords.period}` : `hikes/record?date=${date}`,
   today: "hikes/today",
   active: (alerts: boolean) => `hikes/active?alerts=${alerts ? "on" : "off"}`,
   downhill: (alerts: boolean) => `hikes/downhill?alerts=${alerts ? "on" : "off"}`,

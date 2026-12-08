@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import type { MapLibreMap } from "maplibre-gl";
 import { Typography } from "../../../components/common/Typography";
 import { BottomNavigation, TopBar, type BottomDestination } from "../../../components/layout";
-import { BaseMap, MapAction, MapCompassAction, MapLayerAction, supportsTerrain, type MapDimension, type MapRoute, type TerrainStatus } from "../../../components/map";
+import { BaseMap, MapAction, MapLayerAction, MapRecenterCompassAction, supportsTerrain, type MapDimension, type MapRoute, type TerrainStatus } from "../../../components/map";
 import { BottomSheet } from "../../../components/overlay";
 import { BUKHANSAN_CENTER } from "../data";
 import type { CartCourse, ElevationChartSeries } from "../types";
 import { CourseElevationChart } from "./CourseElevationChart";
 import { useSnappingMapSheet } from "../../../hooks/useSnappingMapSheet";
+import { useMapSheetInset } from "../../../hooks/useMapSheetInset";
 import type { CourseComparisonState } from "../../../types/courseAnalysis";
 import { analysisQualityLabel, type ComparisonCourseView } from "../../../utils/courseComparison";
 import { ComparisonAnalysisStatus } from "./ComparisonAnalysisStatus";
@@ -53,7 +54,7 @@ export function CourseCompareScreen({
   useEffect(() => {
     if (!terrainEnabled) map?.easeTo({ pitch: dimension === "3D" ? 50 : 0, duration: 350 });
   }, [dimension, map, terrainEnabled]);
-  useEffect(() => {
+  const fitCourses = useCallback((duration: number) => {
     if (!map || !mapRoutes.length) return;
     let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
     for (const route of mapRoutes) for (const [lng, lat] of route.coordinates) {
@@ -62,9 +63,12 @@ export function CourseCompareScreen({
     const pageHeight = rootRef.current?.clientHeight ?? 844;
     const navigationHeight = rootRef.current?.querySelector(".cart-bottom-nav")?.getBoundingClientRect().height ?? 72;
     map.fitBounds([[west, south], [east, north]], { padding: { top: Math.min(110, pageHeight * 0.25), right: 45,
-      bottom: Math.min(mapBottomInset + navigationHeight + 12, pageHeight * 0.65), left: 30 }, maxZoom: 14.5, duration: 0 });
+      bottom: Math.min(mapBottomInset + navigationHeight + 12, pageHeight * 0.65), left: 30 }, maxZoom: 14.5, duration });
   }, [map, mapRoutes, mapBottomInset, rootRef]);
+  useEffect(() => fitCourses(0), [fitCourses]);
   const mountainName = analysisState.status === 'success' ? analysisState.data.mountainName : courses[0]?.mountain ?? '산';
+
+  useMapSheetInset(rootRef, { sheetSelector: ".cart-compare-sheet" });
 
   return (
     <main ref={rootRef} className="cart-screen cart-map-screen cart-compare-screen" style={style}>
@@ -92,8 +96,9 @@ export function CourseCompareScreen({
           aria-busy={terrainEnabled && terrainStatus === "loading"}
           disabled={terrainEnabled && terrainStatus !== "ready"}
           onDimensionModeChange={() => setDimension(current => current === "2D" ? "3D" : "2D")} />
-        <MapAction iconName="Locate" />
-        <MapCompassAction />
+      </div>
+      <div className="cart-map-location af-map-tool-stack" aria-label="지도 위치">
+        <MapRecenterCompassAction map={map} recenterLabel="비교 코스 전체 보기" onRecenter={() => fitCourses(500)} />
       </div>
 
       <BottomSheet

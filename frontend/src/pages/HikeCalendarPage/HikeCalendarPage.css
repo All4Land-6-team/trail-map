@@ -55,3 +55,65 @@
 .hike-plan-card--past .hike-plan-card__time { color: #8a978f; background: #eef1ee; }
 .hike-plan-card--past .hike-plan-card__title { color: #617b6c; }
 .hike-plan-card__past { flex: none; align-self: flex-start; color: #8a978f; font: 400 11px/16px "Noto Sans KR", sans-serif; letter-spacing: -.02em; }
+
+/* 캘린더 / 기록 탭 (REC-04) */
+.hike-calendar-page__tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 16px; padding: 4px; border-radius: 16px; background: #e5eee3; }
+.hike-calendar-page__tab { min-height: 38px; border: 0; border-radius: 12px; color: #8a9b90; background: transparent; font: 500 15px/22px "Noto Sans KR", sans-serif; letter-spacing: -.02em; cursor: pointer; }
+.hike-calendar-page__tab--on { color: var(--af-ink); background: #fff; font-weight: 700; box-shadow: 0 1px 3px rgb(23 61 50 / 8%); }
+.hike-calendar-page__tab:focus-visible { outline: 2px solid var(--af-green); outline-offset: 2px; }
+
+/* REC-04 기록 탭 */
+.hike-records { display: flex; flex-direction: column; margin-top: 12px; }
+.hike-records__periods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 3px; border-radius: 14px; background: #eceeea; }
+.hike-records__period { min-height: 30px; border: 0; border-radius: 12px; color: #9aa69d; background: transparent; font: 500 13px/20px "Noto Sans KR", sans-serif; cursor: pointer; }
+.hike-records__period--on { color: var(--af-ink); background: #fff; font-weight: 700; box-shadow: 0 1px 3px rgb(23 61 50 / 8%); }
+.hike-records__period:focus-visible { outline: 2px solid var(--af-green); outline-offset: 2px; }
+.hike-records__period-title { margin: 14px 0 0; color: var(--af-ink); font: 500 15px/22px "Noto Sans KR", sans-serif; letter-spacing: -.02em; }
+.hike-records__total { display: flex; flex-direction: column; }
+.hike-records__total strong { color: #175a47; font: 800 48px/56px "Noto Sans KR", sans-serif; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.hike-records__total span { color: var(--af-ink); font: 500 12px/18px "Noto Sans KR", sans-serif; }
+.hike-records__stats { display: grid; grid-template-columns: 1fr 1fr; margin: 14px 0 0; }
+.hike-records__stats > div { display: flex; flex-direction: column-reverse; }
+.hike-records__stats dt { color: var(--af-ink); font: 500 12px/18px "Noto Sans KR", sans-serif; }
+.hike-records__stats dd { margin: 0; color: var(--af-ink); font: 700 22px/30px "Noto Sans KR", sans-serif; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+
+.hike-records__chart { margin-top: 14px; padding: 14px 16px 12px; border-radius: 16px; background: #fff; }
+.hike-records__chart header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.hike-records__chart h3 { margin: 0; color: #175a47; font: 700 15px/22px "Noto Sans KR", sans-serif; letter-spacing: -.02em; }
+.hike-records__chart header p { margin: 0; color: var(--af-ink); font: 400 11px/16px "Noto Sans KR", sans-serif; white-space: nowrap; }
+.hike-records__plot { display: grid; grid-template-columns: 28px 1fr; height: 128px; margin-top: 18px; }
+.hike-records__axis { position: relative; height: 86px; margin: 0; padding: 0; list-style: none; color: #617b6c; font: 400 10px/1 "Noto Sans KR", sans-serif; }
+.hike-records__axis li { position: absolute; left: 0; transform: translateY(-50%); }
+.hike-records__axis li:nth-child(1) { top: 0; }
+.hike-records__axis li:nth-child(2) { top: 50%; }
+.hike-records__axis li:nth-child(3) { top: 100%; }
+.hike-records__bars { position: relative; display: flex; align-items: stretch; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.hike-records__bars::before, .hike-records__bars::after { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: #e3ece2; }
+.hike-records__bars::before { top: 0; }
+.hike-records__bars::after { top: 43px; }
+.hike-records__bars li { display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; }
+.hike-records__bar-area { position: relative; display: flex; width: 100%; height: 86px; align-items: flex-end; justify-content: center; border-bottom: 1px solid #c9d6c8; }
+.hike-records__bar { position: relative; width: min(16px, 70%); border-radius: 3px 3px 0 0; background: #1e7a5c; transition: background .15s; }
+.hike-records__bar--peak .hike-records__bar { background: #175a47; }
+.hike-records__bars li { outline: none; cursor: default; }
+.hike-records__bar em { position: absolute; z-index: 1; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); color: #175a47; font: 700 11px/14px "Noto Sans KR", sans-serif; font-style: normal; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; }
+/* km는 막대에 마우스를 올리거나 포커스할 때만 보인다 */
+.hike-records__bars li:hover .hike-records__bar em, .hike-records__bars li:focus-visible .hike-records__bar em { opacity: 1; }
+.hike-records__bars li:hover .hike-records__bar, .hike-records__bars li:focus-visible .hike-records__bar { background: #175a47; }
+.hike-records__bars li:focus-visible .hike-records__bar-label { color: #175a47; font-weight: 700; }
+.hike-records__bar-label { margin-top: 6px; color: var(--af-ink); font: 400 10px/14px "Noto Sans KR", sans-serif; white-space: nowrap; }
+.hike-records__bar--peak .hike-records__bar-label { color: #175a47; font-weight: 700; }
+
+.hike-records__recent { margin-top: 20px; }
+.hike-records__recent h3 { margin: 0 0 10px; color: var(--af-ink); font: 700 16px/24px "Noto Sans KR", sans-serif; letter-spacing: -.02em; }
+.hike-records__recent ul { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.hike-records__card { display: flex; width: 100%; align-items: center; gap: 8px; padding: 18px 20px; border: 0; border-radius: 16px; color: #617b6c; background: #fff; text-align: left; cursor: pointer; }
+.hike-records__card:focus-visible { outline: 2px solid var(--af-green); outline-offset: 2px; }
+.hike-records__card-copy { display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; gap: 2px; }
+.hike-records__card-date { color: #617b6c; font: 400 12px/18px "Noto Sans KR", sans-serif; }
+.hike-records__card-title { overflow: hidden; color: var(--af-ink); font: 700 15px/22px "Noto Sans KR", sans-serif; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }
+.hike-records__card-meta { color: #617b6c; font: 400 12px/18px "Noto Sans KR", sans-serif; }
+.hike-records__empty { margin: 0; padding: 20px 16px; border-radius: 16px; color: #617b6c; background: #fff; font: 400 12px/18px "Noto Sans KR", sans-serif; text-align: center; }
+.hike-records__status { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 16px; padding: 24px 16px; border-radius: 16px; background: #fff; color: #617b6c; font: 400 12px/18px "Noto Sans KR", sans-serif; }
+.hike-records__status p { margin: 0; }
+.hike-records__status button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 10px; color: var(--af-green); background: #e5efe3; font: 700 13px/20px "Noto Sans KR", sans-serif; cursor: pointer; }

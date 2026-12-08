@@ -5,6 +5,7 @@ import java.util.List;
 public record CourseRouteResponse(long courseId, long mountainId, String mountainKey, String courseName,
                                   int courseVersion, String routeLabel, double distanceMeters,
                                   Double officialDistanceMeters, Integer durationSeconds, String difficulty,
+                                  Double elevationGainMeters, Double maxElevationMeters,
                                   Geometry geometry, Source source, Guide guide) {
     public record Guide(String officialCourseId, String routeLabel, String difficultyGrade, String sourceUrl, String checkedOn) {}
     public record Geometry(String type, List<List<Double>> coordinates) {}

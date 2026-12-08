@@ -4,6 +4,7 @@ import com.all4land.trailmap.domain.hike.dto.request.HikePositionsRequest;
 import com.all4land.trailmap.domain.hike.dto.request.HikeRecordStartRequest;
 import com.all4land.trailmap.domain.hike.dto.response.HikePositionsResponse;
 import com.all4land.trailmap.domain.hike.dto.response.HikeRecordResponse;
+import com.all4land.trailmap.domain.hike.dto.response.HikeRecordSummaryResponse;
 import com.all4land.trailmap.domain.hike.dto.response.HikeRecordReviewResponse;
 import com.all4land.trailmap.domain.hike.dto.response.HikeRecordReviewsResponse;
 import com.all4land.trailmap.domain.hike.entity.HikeSchedule;
@@ -71,6 +72,12 @@ public class HikeRecordService {
             throw new HikeException(HikeErrorCode.ACTIVE_RECORD_EXISTS);
         }
         return toResponse(getOwnedRecord(userId, hikeRecordId));
+    }
+
+    /** 내 등산 기록 탭(REC-04): 종료한 기록 목록(최신순). */
+    public List<HikeRecordSummaryResponse> getCompletedRecords(Long userId) {
+        validateUser(userId);
+        return recordRepository.findCompletedSummaries(userId);
     }
 
     /** 앱을 다시 열었을 때 이어 갈 진행 중 기록. 없으면 null. */

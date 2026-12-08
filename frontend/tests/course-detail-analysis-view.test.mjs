@@ -37,9 +37,9 @@ function render(state, selectedIndex = 0, distanceKm) {
   const plot = courseProfilePlot(analysisView.samples, steepSlopeThreshold(analysisView.analysis));
   return renderToStaticMarkup(createElement(CourseAnalysis, {
     data, analysisState: state, analysisView, onRetryAnalysis() {}, plot, mapLinked: true,
-    reviews: [], reviewTotal: 0, visibility: { elevation: true, slope: true },
+    reviews: [], reviewTotal: 0,
     selection: selectCourseProfile(analysisView.samples, selectedIndex, plot, distanceKm !== undefined, distanceKm),
-    onSelect() {}, onToggle() {},
+    onSelect() {},
   }));
 }
 
@@ -97,8 +97,8 @@ test('상세는 원본 전환과 안내 없이 표시 구간 평균을 읽고 �
     elevationMeters: height, slopePercent: index ? [null, 20, 32, 56, 18][index] : null }));
   const state = { status: 'success', data: { analysis: value, profile: stored, profileError: null } };
   const html = render(state, 1);
-  assert.match(html, /평균 경사 \(100m\)/);
-  assert.match(html, />26\.0%</);
+  assert.match(html, /<dt>경사<\/dt><dd>\+26\.0%<span class="course-profile-readout__badge">가파름<\/span>/);
+  assert.doesNotMatch(html, /af-checkbox|<dt>거리<\/dt>|평균 경사 \(100m\)/);
   assert.doesNotMatch(html, /원본 경사|50m 평균|경사 그래프 읽는 법|course-profile-guide|course-profile-chart--stacked|course-profile-selection/);
   assert.match(render(state, 3, .15), /0\.10–0\.20 km · 오르막 37\.0%/);
 });
@@ -109,7 +109,7 @@ function renderProfileChart(samples, plot, options = {}) {
     module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022,
   } }).outputText;
   chartCore.use([chartTypes.LineChart, chartComponents.AriaComponent,
-    chartComponents.GridComponent, chartComponents.MarkLineComponent, chartComponents.MarkAreaComponent,
+    chartComponents.GridComponent, chartComponents.MarkLineComponent, chartComponents.MarkAreaComponent, chartComponents.MarkPointComponent,
     chartComponents.VisualMapPiecewiseComponent, chartRenderers.SVGRenderer]);
   const size = { width: options.width ?? 350, height: 240 };
   const chart = chartCore.init(null, null, { renderer: 'svg', ssr: true, ...size });
@@ -132,52 +132,53 @@ function renderProfileChart(samples, plot, options = {}) {
   try {
     vm.runInContext(compiled, context);
     const selection = selectCourseProfile(samples, options.index ?? 0, plot, options.selected ?? false, options.km);
-    context.exports.CourseProfileChart({ samples, visibility: options.visibility ?? { elevation: true, slope: true },
-      onSelect() {}, plot, selection });
+    const element = context.exports.CourseProfileChart({ samples, onSelect() {}, plot, selection });
     effects.forEach(effect => effect());
-    return { svg: chart.renderToSVGString(), option: chart.getOption() };
+    return { svg: chart.renderToSVGString(), option: chart.getOption(), element };
   } finally { chart.dispose(); }
 }
 
-test('통합 SVG는 두 축을 같은 거리 좌표에 놓고 급경사 영역과 선택 경사를 일치시킨다', () => {
+const PROFILE_SLOPE_COLORS = { easy: '#2e9e6a', mid: '#e0a526', hard: '#e0702a', steep: '#c8382b' };
+
+test('고도 하나의 축에 선·면 색으로 100m 경사 단계를 칠하고 선택 위치와 강조 구간을 일치시킨다', () => {
   const samples = Array.from({ length: 52 }, (_, i) => ({ distanceKm: i / 10,
     elevationMeters: 150 + i * 6, slopePercent: i ? (i === 9 ? 37 : i === 10 ? -44 : 8) : null,
     coordinate: [127 + i * .001, 37] }));
   const plot = courseProfilePlot(samples, 20);
   const { svg, option } = renderProfileChart(samples, plot, { width: 280, index: 9, selected: true, km: .85 });
   assert.equal(option.grid.length, 1);
-  assert.equal(option.xAxis.length, 1);
-  assert.deepEqual(option.yAxis.map(axis => axis.position), ['left', 'right']);
+  assert.equal(option.yAxis.length, 1);
+  assert.equal(option.series.some(series => series.id === 'slope'), false);
+  assert.deepEqual(plot.colorRuns.map(run => run.level), ['easy', 'mid', 'easy']);
+  assert.deepEqual(option.visualMap[0].pieces.map(piece => [piece.gte, piece.lte, piece.color]),
+    plot.colorRuns.map(run => [run.startKm, run.endKm, PROFILE_SLOPE_COLORS[run.level]]));
   const elevation = option.series.find(series => series.id === 'elevation');
-  const slope = option.series.find(series => series.id === 'slope');
-  assert.equal(elevation.yAxisIndex, 1);
-  assert.equal(slope.yAxisIndex, 0);
-  assert.deepEqual(elevation.markArea.data.map(pair => pair.map(point => point.xAxis)), [[.9, 1], [.8, .9]]);
-  assert.deepEqual(option.series.find(series => series.id === 'slope-selection').data, [[.85, 37]]);
-  assert.equal(option.series.find(series => series.id === 'selection-cursor').lineStyle.type, 'solid');
-  assert.match(svg, /stroke="#19765b"/);
-  assert.match(svg, /fill="(?:#d37028|rgb\(211,112,40\))"/i);
-  assert.match(svg, /fill="(?:#de8d44|rgb\(222,141,68\))"/i);
+  assert.deepEqual(elevation.markArea.data.map(pair => pair.map(point => point.xAxis)), [[.8, .9]]);
+  assert.deepEqual(option.series.find(series => series.id === 'elevation-selection').data, [[.85, 201]]);
+  assert.equal(elevation.markPoint.data[0].coord[1], 456);
+  for (const color of ['#2e9e6a', '#e0a526']) assert.match(svg, new RegExp(color, 'i'));
 });
 
-test('단일 체크와 결측에서도 중복 영역 없이 실제 거리에 띠를 그리고 빈 경사를 연결하지 않는다', () => {
+test('결측 구간은 회색으로 두고 선을 잇지 않으며 쓰인 단계만 범례에 표시한다', () => {
   const samples = [0, 1, 2, 3, 4, 5].map(i => ({ distanceKm: i / 10, elevationMeters: i === 2 ? null : 100 + i * 30,
     slopePercent: [null, 40, null, null, -30, 6][i], coordinate: [127 + i * .001, 37] }));
   const plot = courseProfilePlot(samples, 20);
-  for (const visibility of [{ elevation: true, slope: false }, { elevation: false, slope: true }]) {
-    const { option } = renderProfileChart(samples, plot, { visibility, index: 2, selected: true });
-    assert.deepEqual(option.yAxis.map(axis => axis.show), [visibility.slope, visibility.elevation]);
-    const areas = option.series.filter(series => series.markArea?.data && series.markArea.data.length);
-    assert.equal(areas.length, 1);
-    assert.deepEqual(areas[0].markArea.data.map(pair => pair.map(point => point.xAxis)), [[0, .1], [.3, .4]]);
-    assert.equal(option.series.find(series => series.id === 'selection-cursor').lineStyle.type, 'dashed');
-    if (visibility.slope) {
-      const slope = option.series.find(series => series.id === 'slope');
-      assert.equal(slope.connectNulls, false);
-      assert.ok(slope.data.some(point => point[0] === .3 && point[1] === null));
-      assert.deepEqual(option.series.find(series => series.id === 'slope-selection').data, [[.2, null]]);
-    }
-  }
+  const { option, element } = renderProfileChart(samples, plot, { index: 2, selected: true });
+  const elevation = option.series.find(series => series.id === 'elevation');
+  assert.equal(elevation.connectNulls, false);
+  assert.deepEqual(elevation.markArea.data, []);
+  assert.deepEqual(plot.colorRuns, [{ startKm: 0, endKm: .1, level: 'steep' }, { startKm: .3, endKm: .5, level: 'easy' }]);
+  assert.equal(option.visualMap[0].outOfRange.color, '#a9bab1');
+  const legend = element.props.children[1];
+  assert.deepEqual([...legend.props.children.map(item => item.props.children.slice(1).join(''))], ['완만', '급경사']);
+});
+
+test('경사 단계는 완만(내리막 포함)·보통·가파름·급경사 10% 고정 기준을 공유하고 끊긴 구간끼리는 평균하지 않는다', () => {
+  assert.deepEqual([-0.1, 0, 9.9, 10, 19.9, 20, 29.9, 30].map(value => analysisUtils.profileSlopeLevel(value)),
+    ['easy', 'easy', 'easy', 'mid', 'mid', 'hard', 'hard', 'steep']);
+  assert.deepEqual(analysisUtils.profileColorRuns([
+    { startKm: 0, endKm: .1, slopePercent: 40 }, { startKm: .5, endKm: .6, slopePercent: 0 },
+  ]).map(run => run.level), ['steep', 'easy']);
 });
 
 test('비교표는 정상 상태의 부가 문구 없이 누적 상승고도를 상세와 같은 단위로 표시한다', () => {

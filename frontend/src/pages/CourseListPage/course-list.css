@@ -21,6 +21,8 @@
 .course-facility-toggle__icon { display:block; width:20px; height:24px; background:currentColor; -webkit-mask:url("../../assets/icons/spot-location.svg") center/contain no-repeat; mask:url("../../assets/icons/spot-location.svg") center/contain no-repeat; }
 .course-page__map-area:has(.course-facility-controls) .course-map__preview { top: calc(142px + env(safe-area-inset-top)); }
 .course-page__map-area .course-map__actions { z-index: 5; }
+/* 시트를 끄는 동안에도 제자리 버튼이 시트 바로 위 8px에 머문다. */
+.course-page__map-area .af-map-tool-stack.course-map__location { bottom: calc(var(--map-sheet-inset, var(--course-map-bottom-inset, 0px)) + 8px); }
 .course-page__map-area { position: absolute; z-index: 0; inset: 0 0 var(--course-nav-height); min-height: 0; }
 .course-page__top { position: absolute; z-index: 3; top: calc(16px + env(safe-area-inset-top)); right: 16px; left: 16px; width: auto; }
 .course-page__nav { position: absolute; z-index: 4; right: 0; bottom: 0; left: 0; min-height: var(--course-nav-height); padding-bottom: env(safe-area-inset-bottom); }

@@ -49,3 +49,8 @@
 .af-empty-state__icon { display: flex; color: var(--af-green); }
 .af-empty-state__title { margin: 0; color: #283026; font-size: 18px; line-height: 28px; font-weight: 700; letter-spacing: -.01em; }
 .af-empty-state__description { margin: 0; color: #677161; font-size: 14px; line-height: 22px; letter-spacing: -.01em; }
+
+/* 누르면 해당 시설을 지도에서 보여 주는 알림 */
+.af-nearby-alert__open { flex: 1 1 auto; align-self: stretch; justify-content: center; padding: 0; border: 0; color: inherit; background: none; font: inherit; text-align: left; cursor: pointer; }
+.af-nearby-alert__open:focus-visible { border-radius: 6px; outline: 2px solid var(--af-green); outline-offset: 2px; }
+.af-nearby-alert--openable .af-nearby-alert__detail::after { content: " · 지도에서 보기 ›"; color: var(--af-green); font-weight: 700; }

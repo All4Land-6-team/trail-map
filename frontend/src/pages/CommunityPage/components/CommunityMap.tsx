@@ -135,7 +135,9 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
   const isMountainSelection = className?.includes('community-page__map--select') ?? false
   const courseDetailDimension = className?.includes('community-page__map--detail-course') ? dimension : null
   const showCourseSpotsToggle = courseDetailDimension !== null && courseSpotsOnly !== undefined
+  // 스팟 상세도 메인 지도에서 고른 2D/3D를 이어받으므로 같은 전환 버튼을 둔다.
   const supportsDimensionToggle = isMainMap || courseDetailDimension !== null
+    || (className?.includes('community-page__map--detail-spot') ?? false)
   const showMapLayers = isMainMap || (className?.includes('community-page__map--detail') ?? false)
   const wasMainMap = useRef(isMainMap)
   const mainMapViewport = useRef<{ center: Coordinate; zoom: number; bearing: number; pitch: number } | null>(null)

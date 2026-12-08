@@ -12,6 +12,7 @@ import { hikePaths, leaveMyHikes, navigateTab } from "../hikeRoutes";
 import { formatDateTitle, parseDateKey } from "../../utils/hikeFormat";
 import { NicknameCard } from "./components/NicknameCard";
 import { PlanCard } from "./components/PlanCard";
+import { RecordsView } from "./components/RecordsView";
 import { CompletedRecordCard, InProgressRecordCard } from "./components/RecordCard";
 import "../hikePages.css";
 import "./HikeCalendarPage.css";
@@ -28,7 +29,9 @@ function initialDate() {
   return Number.isNaN(date.getTime()) ? new Date() : date;
 }
 
-/** HIKE-01 내 등산 캘린더 (`#hikes/calendar`). 지난 날짜를 고르면 REC-01 완료한 등산 · REC-02 진행중 등산 카드를 보여 준다. */
+type MyHikesView = "calendar" | "records";
+
+/** HIKE-01 내 등산 캘린더 (`#hikes/calendar`). 「기록」 탭(`?view=records`)은 REC-04 기간별 등산 기록. 지난 날짜를 고르면 REC-01 완료한 등산 · REC-02 진행중 등산 카드를 보여 준다. */
 export function HikeCalendarPage() {
   const schedules = useHikeSchedules();
   const savedAt = useScheduleSavedAt();
@@ -40,12 +43,20 @@ export function HikeCalendarPage() {
   const record = useScheduleRecord(schedule);
   const dateStatus = useScheduleDateStatus(schedules);
   const session = useHikeSession();
+  const [view, setView] = useState<MyHikesView>(() => readHashParams().get("view") === "records" ? "records" : "calendar");
   // 일정 날 24시가 지난 진행 중 등산은 완료로 바꿔 보여 준다.
   useFinishPastHikeDay();
 
   return <div className="hike-page hike-calendar-page">
     <TopBar title="내 등산" showAction={false} onBack={leaveMyHikes} />
     <main className="hike-page__body hike-calendar-page__body">
+      <div className="hike-calendar-page__tabs" role="tablist" aria-label="내 등산 보기">
+        {([["calendar", "캘린더"], ["records", "기록"]] as const).map(([key, label]) =>
+          <button key={key} type="button" role="tab" aria-selected={view === key}
+            className={`hike-calendar-page__tab${view === key ? " hike-calendar-page__tab--on" : ""}`}
+            onClick={() => setView(key)}>{label}</button>)}
+      </div>
+      {view === "records" ? <RecordsView /> : <>
       <NicknameCard />
       {savedAt && <p className="hike-calendar-page__offline" role="status">
         통신이 끊겨 {formatSavedAt(savedAt)}에 받은 일정을 보여 드려요. 일정 등록·수정은 연결된 뒤에 할 수 있어요.
@@ -73,6 +84,7 @@ export function HikeCalendarPage() {
             onOpen={selectedKey < toDateKey(new Date()) ? undefined : () => navigate(hikePaths.detail(schedule.date))} />
           : <p className="hike-calendar-page__empty">선택한 날짜에 등록된 등산 일정이 없어요.</p>}
       </section>
+      </>}
     </main>
     <BottomNavigation className="hike-page__nav" active="myHikes" onNavigate={navigateTab} />
   </div>;

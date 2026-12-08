@@ -4,11 +4,12 @@ import { Button } from "../../../components/common/Button";
 import { Icon } from "../../../components/common/Icon";
 import { Typography } from "../../../components/common/Typography";
 import { BottomNavigation, TopBar, type BottomDestination } from "../../../components/layout";
-import { BaseMap, MapAction, MapCompassAction, MapLayerAction, supportsTerrain, type MapDimension, type MapRoute, type TerrainStatus } from "../../../components/map";
+import { BaseMap, MapAction, MapLayerAction, MapRecenterCompassAction, supportsTerrain, type MapDimension, type MapRoute, type TerrainStatus } from "../../../components/map";
 import { BottomSheet } from "../../../components/overlay";
 import { BUKHANSAN_CENTER, formatCourseDuration, MAX_COMPARISON_COURSES } from "../data";
 import type { CartCourse } from "../types";
 import { useSnappingMapSheet } from "../../../hooks/useSnappingMapSheet";
+import { useMapSheetInset } from "../../../hooks/useMapSheetInset";
 
 type CourseSelectionScreenProps = {
   courses: readonly CartCourse[];
@@ -52,6 +53,8 @@ export function CourseSelectionScreen({
     navigationSelector: ".cart-bottom-nav", sheetSelector: ".cart-selection-sheet", label: "담은 코스 바텀시트",
   });
 
+  useMapSheetInset(rootRef, { sheetSelector: ".cart-selection-sheet" });
+
   return (
     <main ref={rootRef} className="cart-screen cart-map-screen cart-selection-screen" style={style}>
       <BaseMap
@@ -78,8 +81,10 @@ export function CourseSelectionScreen({
           aria-busy={terrainEnabled && terrainStatus === "loading"}
           disabled={terrainEnabled && terrainStatus !== "ready"}
           onDimensionModeChange={() => setDimension(current => current === "2D" ? "3D" : "2D")} />
-        <MapAction iconName="Locate" />
-        <MapCompassAction />
+      </div>
+      <div className="cart-map-location af-map-tool-stack" aria-label="지도 위치">
+        <MapRecenterCompassAction map={map} recenterLabel="코스 위치로 이동"
+          onRecenter={() => { map?.easeTo({ center: courses[0]?.routeCoordinates[0] ?? BUKHANSAN_CENTER, zoom: 12.8, duration: 500 }); }} />
       </div>
 
       <BottomSheet

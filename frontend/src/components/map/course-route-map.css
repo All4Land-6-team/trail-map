@@ -24,7 +24,8 @@
 .course-map__summit img { display: block; flex: none; }
 .course-map__example { position: absolute; bottom: calc(var(--map-sheet-height, 0px) + 25px); left: 12px; padding: 3px 6px; border-radius: 5px; color: #617b6c; background: rgb(255 255 255 / 92%); font-size: 10px; pointer-events: none; }
 .course-map__base .base-map__notices { z-index: 3; top: calc(78px + env(safe-area-inset-top)); right: 75px; left: 12px; width: auto; max-height: calc(100% - 105px); overflow-y: auto; }
-.course-map--detail .course-map__actions { right: 17px; gap: var(--map-tool-gap); }
+/* 상세 상단 바(16px + 50px) 바로 아래 8px에 둔다. */
+.course-map--detail .course-map__actions { top: calc(74px + env(safe-area-inset-top)); right: 17px; gap: var(--map-tool-gap); }
 .course-map--detail .course-map__location { right: 17px; }
 .course-map--detail .af-map-action { width: var(--map-tool-size); height: var(--map-tool-size); border-radius: 13px; }
 .course-map[data-map-mode="3D"] .af-map-action--dimension { color: #fff; background: var(--af-green); }
@@ -56,9 +57,6 @@
   .course-map--list[data-spots-visible] .course-map__spot { animation: none; }
   .course-map__osm-food-marker .af-spot-marker__symbol { transition: none; }
 }
-@media (max-height: 720px) {
-  .course-map--detail .course-map__actions { top: calc(122px + env(safe-area-inset-top)); }
-}
 @media (max-height: 580px) {
-  .course-map--detail .course-map__actions { top: calc(76px + env(safe-area-inset-top)); right: 17px; flex-direction: row; gap: 6px; }
+  .course-map--detail .course-map__actions { flex-direction: row; gap: 6px; }
 }
