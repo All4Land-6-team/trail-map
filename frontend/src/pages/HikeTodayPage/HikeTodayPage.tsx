@@ -8,7 +8,7 @@ import { HikeAlertConfirm, HikeFloatingControls, HikeRouteMap, LocationPermissio
 import { BottomNavigation, TopBar } from "../../components/layout";
 import { MapAction, MapLayerAction, MapRecenterCompassAction } from "../../components/map";
 import { navigate } from "../../hooks/useHashRoute";
-import { useLocationPermission } from "../../hooks/useLocationPermission";
+import { checkLocation, useLocationPermission } from "../../hooks/useLocationPermission";
 import { useToastMessage } from "../../hooks/useToastMessage";
 import { useSunTimes } from "../../hooks/useSunTimes";
 import { useHikeSchedules } from "../../store/hikeScheduleStore";
@@ -29,6 +29,7 @@ export function HikeTodayPage() {
   const [filter, setFilter] = useState<SpotFilter>("all");
   const [dimension, setDimension] = useState<"2D" | "3D">("2D");
   const [recenterKey, setRecenterKey] = useState(0);
+  const [currentPosition, setCurrentPosition] = useState<[number, number] | null>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [askingAlerts, setAskingAlerts] = useState(false);
   // 「시연 시작」으로 연 알림 확인이면 시연 모드로 시작한다.
@@ -96,6 +97,18 @@ export function HikeTodayPage() {
     setDemo(true);
     setAskingAlerts(true);
   };
+  const recenterToCurrentLocation = async () => {
+    const result = await checkLocation();
+    if (result.status !== "granted") {
+      toast.show(result.status === "denied" || result.status === "blocked"
+        ? "위치 권한을 허용하면 현재 위치로 이동할 수 있어요."
+        : "현재 위치를 확인하지 못했어요. 다시 시도해 주세요.");
+      return false;
+    }
+    setCurrentPosition([result.position.coords.longitude, result.position.coords.latitude]);
+    setRecenterKey(key => key + 1);
+    return true;
+  };
   const hikeOngoing = session !== null && session.phase !== "complete";
 
   return <div className="hike-page hike-map-page hike-today-page">
@@ -103,6 +116,7 @@ export function HikeTodayPage() {
       {schedule && course ? <>
         <div className="hike-map-page__map">
           {course.route.length ? <HikeRouteMap route={course.route} mountainName={course.mountainName} spots={course.spots} filter={filter} dimension={dimension}
+            position={currentPosition ?? undefined}
             onMapReady={setMap}
             recenterKey={recenterKey} padding={{ top: 150, bottom: 260, left: 38, right: 70 }}
             label={`${course.mountainName} ${course.courseName} 오늘 코스 지도`} />
@@ -116,7 +130,7 @@ export function HikeTodayPage() {
             <MapLayerAction map={map} />
             <MapAction iconName="3D" dimensionMode={dimension} onDimensionModeChange={setDimension}
               aria-label={dimension === "3D" ? "2D 지도로 전환" : "3D 지도로 전환"} />
-            <MapRecenterCompassAction map={map} recenterLabel="코스 전체 보기" onRecenter={() => setRecenterKey(key => key + 1)} />
+            <MapRecenterCompassAction map={map} onRecenter={recenterToCurrentLocation} recenterLabel="현재 위치로 이동" />
           </div>
           <section className="hike-today-page__bottom" aria-label="오늘의 등산 정보와 시작">
             <div className="hike-sun-controls">
