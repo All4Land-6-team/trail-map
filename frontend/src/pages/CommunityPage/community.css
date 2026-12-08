@@ -66,8 +66,8 @@
 .community-map-filters { position:absolute; z-index:11; top:calc(76px + env(safe-area-inset-top)); left:12px; display:flex; width:calc(100% - 12px); gap:5px; overflow-x:auto; scrollbar-width:none; }
 .community-map-filters::-webkit-scrollbar { display:none; }
 .community-map-filters .af-chip { flex:none; height:31px; padding-inline:9px; }
-/* 상단 바(16px + 55px) 바로 아래 8px에 둔다. */
-.community-map { --community-map-control-top:calc(79px + env(safe-area-inset-top)); --community-map-control-size:38px; --community-map-control-gap:8px; --community-map-control-right:17px; }
+/* 홈의 산 선택 지도 도구와 같은 높이에 둔다. */
+.community-map { --community-map-control-top:calc(128px + env(safe-area-inset-top)); --community-map-control-size:38px; --community-map-control-gap:8px; --community-map-control-right:17px; }
 .community-map__actions.af-map-tool-stack { z-index:4; top:var(--community-map-control-top); right:var(--community-map-control-right); }
 .community-map__actions .community-map__dimension.af-map-action { color:var(--af-green-dark); background:#fff; }
 .community-map__actions .community-map__dimension.af-map-action[aria-pressed="true"] { color:#fff; background:var(--af-green); }
@@ -75,6 +75,7 @@
 .community-map__spots-toggle[aria-pressed="false"] { color:#849d89; background:#fff; }
 .community-map__spots-icon { display:block; width:20px; height:24px; background:currentColor; -webkit-mask:url("../../assets/icons/spot-location.svg") center/contain no-repeat; mask:url("../../assets/icons/spot-location.svg") center/contain no-repeat; }
 .community-map .base-map__compass { top:calc(var(--community-map-control-top) + 2 * (var(--community-map-control-size) + var(--community-map-control-gap))); right:var(--community-map-control-right); width:var(--community-map-control-size); height:var(--community-map-control-size); border-radius:13px; box-shadow:0 3px 5px rgb(23 71 54 / 10%); }
+@media (max-height:720px) { .community-map { --community-map-control-top:calc(122px + env(safe-area-inset-top)); } }
 .community-map__course-destination { position:relative; display:block; width:44px; height:44px; padding:0; border:0; color:var(--community-course-color); background:transparent; pointer-events:none; }
 .community-map__course-destination > span { position:absolute; top:50%; left:50%; width:21px; height:24px; transform:translate(-4px,-20px); font-size:26px; line-height:20px; text-shadow:1px 1px #fff,-1px -1px #fff; }
 .community-page__sheet { position:absolute; z-index:2; right:0; bottom:var(--community-nav-height); left:0; height:var(--community-sheet-height,auto); max-height:calc(var(--app-viewport-height) - var(--community-nav-height) - 170px); min-height:32px; overflow:hidden; padding:8px 20px 10px; border-radius:25px 25px 0 0; box-shadow:0 -8px 12px #173d320d; transition:var(--community-sheet-transition,none); }
