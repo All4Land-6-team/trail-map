@@ -42,6 +42,21 @@ export function periodRange(period: RecordPeriod, now: Date): { start: Date; end
   return null;
 }
 
+/** 지금(now)에서 offset만큼 앞뒤로 옮긴 기준 날짜. -1이면 전 주 · 전 월 · 전년도. 전체 기간은 옮기지 않는다. */
+export function shiftedAnchor(period: RecordPeriod, now: Date, offset: number): Date {
+  if (!offset || period === "all") return now;
+  const day = startOfDay(now);
+  if (period === "week") return new Date(day.getFullYear(), day.getMonth(), day.getDate() + offset * 7);
+  if (period === "month") return new Date(day.getFullYear(), day.getMonth() + offset, 1);
+  return new Date(day.getFullYear() + offset, 0, 1);
+}
+
+/** 이 기간보다 앞에 기록이 있는지 (이전 기간 버튼을 켤지) */
+export function hasRecordsBefore(records: readonly RecordSummary[], period: RecordPeriod, anchor: Date) {
+  const range = periodRange(period, anchor);
+  return !!range && records.some(record => new Date(record.startedAt) < range.start);
+}
+
 /** 합계 위에 보여 줄 기간 이름 (예: 2026년, 2026년 12월, 12월 1일 ~ 12월 7일, 전체 기간) */
 export function periodTitle(period: RecordPeriod, now: Date) {
   const range = periodRange(period, now);
@@ -117,8 +132,34 @@ export function chartTop(maxKm: number) {
   if (maxKm <= 0) return 10;
   const half = maxKm / 2;
   const magnitude = 10 ** Math.floor(Math.log10(half));
-  const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(value => value * magnitude).find(value => value >= half) ?? 10 * magnitude;
-  return step * 2;
+  // 0.6 × 0.1처럼 소수를 곱하면 0.6000000000000001 같은 오차가 남아 눈금 글자에 그대로 보이므로 유효숫자로 정리한다.
+  const clean = (value: number) => Number(value.toPrecision(12));
+  const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(value => clean(value * magnitude)).find(value => value >= half) ?? clean(10 * magnitude);
+  return clean(step * 2);
+}
+
+/** 133시간 55분 (분은 버림이 아니라 반올림) */
+export function formatHoursMinutes(seconds: number) {
+  const minutes = Math.max(0, Math.round(seconds / 60));
+  return { hours: Math.floor(minutes / 60), minutes: minutes % 60 };
+}
+
+export type MonthGroup = { key: string; label: string; records: RecordSummary[]; km: number };
+
+/** 기록 목록을 달별로 묶는다. 최신 달·최신 기록이 먼저. 올해가 아닌 달은 연도를 붙인다 (2025년 12월). */
+export function groupByMonth(records: readonly RecordSummary[], now: Date): MonthGroup[] {
+  const groups = new Map<string, MonthGroup>();
+  const sorted = [...records].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  for (const record of sorted) {
+    const started = new Date(record.startedAt);
+    const key = `${started.getFullYear()}-${String(started.getMonth() + 1).padStart(2, "0")}`;
+    const label = started.getFullYear() === now.getFullYear() ? `${started.getMonth() + 1}월` : `${started.getFullYear()}년 ${started.getMonth() + 1}월`;
+    const group = groups.get(key) ?? { key, label, records: [], km: 0 };
+    group.records.push(record);
+    group.km += (record.traveledDistanceMeters ?? 0) / 1000;
+    groups.set(key, group);
+  }
+  return [...groups.values()].map(group => ({ ...group, km: Math.round(group.km * 10) / 10 }));
 }
 
 export function chartTitle(period: RecordPeriod) {
