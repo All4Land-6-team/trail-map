@@ -38,3 +38,5 @@ export { HikeProgressPanel } from "./HikeProgressPanel";
 export type { HikeProgressPanelProps } from "./HikeProgressPanel";
 export { ReviewKindPicker, openReviewWriting, useRecordReviews } from "./ReviewKindPicker";
 export type { RecordReviewKind, ReviewKindPickerProps } from "./ReviewKindPicker";
+export { HikeNearbyRow } from "./HikeNearbyRow";
+export type { HikeNearbyRowProps } from "./HikeNearbyRow";

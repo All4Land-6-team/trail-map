@@ -22,7 +22,7 @@ type Mode = "away" | "here" | "rotated";
  *
  * ① 기준 위치를 벗어남 → 위치 아이콘. 누르면 정북으로 맞추고 기준 위치로 옮긴다 → ②
  * ② 기준 위치, 북쪽이 위 → 채운(초록) 위치 아이콘. 누르면 다시 기준 위치로 맞춘다.
- * ③ 기준 위치에서 손으로 지도를 돌림 → N 바늘(돌린 각도 반영). 누르면 정북으로 맞춘다 → ②
+ * ③ 손으로 지도를 돌림(기준 위치든 아니든) → N 바늘(돌린 각도 반영). 누르면 정북으로 맞춘다 → ②(기준 위치였으면) 또는 ①
  * ②·③에서 손으로 지도를 끌면 ①로 돌아간다. 코드로 옮기거나 돌리는 것(등산 내비가 진행 방향으로 돌리기 등)은
  * 벗어나거나 돌린 것으로 보지 않는다.
  */
@@ -36,7 +36,8 @@ export function MapRecenterCompassAction({ map: mapProp, onRecenter, recenterLab
   const atBase = here.map === map && here.value;
   const bearing = map ? (compass.map === map ? compass.bearing : map.getBearing()) : 0;
   const rotatedByHand = handRotated.map === map && handRotated.value && isRotated(bearing);
-  const mode: Mode = !atBase ? "away" : rotatedByHand ? "rotated" : "here";
+  // 손으로 돌렸으면 기준 위치를 벗어났어도 N 바늘을 먼저 보여 준다.
+  const mode: Mode = rotatedByHand ? "rotated" : atBase ? "here" : "away";
 
   // 이 버튼이 정북 맞춤까지 맡으므로 지도 위 나침반은 숨긴다.
   useEffect(() => compassStore.addSlot(), []);

@@ -69,6 +69,9 @@ test("100m 안의 가장 가까운 시설을 알리고, 닫은 시설은 다시 
   assert.equal(first.id, "water-1");
   assert.equal(first.title, "음수대가 가까워요");
   assert.equal(first.detail, "약수터 · 약 30m");
+  // 진행 시트 첫 줄: 종류(마커 색·아이콘)와 "근처 음수대" 제목
+  assert.equal(first.kind, "water");
+  assert.equal(first.label, "근처 음수대");
   assert.equal(nearbyFacility(here, spots, new Set(["water-1"])).id, "shelter-1");
   assert.equal(nearbyFacility(here, spots, new Set(["water-1", "shelter-1"])), null);
   assert.equal(nearbyFacility(undefined, spots, new Set()), null);
