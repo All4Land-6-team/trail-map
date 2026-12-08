@@ -29,7 +29,7 @@ export function ReviewEnvironmentBadge({ environment, compact = false }: { envir
   const phaseCode = environment ? photoTimePhase(environment.referenceAt, [environment.longitude, environment.latitude]) : null
   const phase = phaseCode ? timeIcons[phaseCode] : null
   const temperature = environment?.temperatureC == null ? null : `${Math.round(environment.temperatureC)}℃`
-  const size = compact ? 18 : 20
+  const size = compact ? 17 : 19
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState<EnvironmentPopoverPosition | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)

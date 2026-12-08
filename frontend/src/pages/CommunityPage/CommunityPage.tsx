@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../../components/common/Button'
 import { Icon } from '../../components/common/Icon'
 import { Chip } from '../../components/common/Chip'
@@ -149,6 +149,32 @@ function normalizeVote(vote: 'YES' | 'NO' | null): SpotVote['viewer'] {
   return vote ? vote.toLowerCase() as SpotVote['viewer'] : null
 }
 
+function ExpandableReviewText({ content }: { content: string }) {
+  const [expanded, setExpanded] = useState(false)
+  const [canExpand, setCanExpand] = useState(false)
+  const paragraphRef = useRef<HTMLParagraphElement>(null)
+  const paragraphId = useId()
+
+  useLayoutEffect(() => {
+    const paragraph = paragraphRef.current
+    if (!paragraph) return
+    const measure = () => {
+      const lineHeight = Number.parseFloat(window.getComputedStyle(paragraph).lineHeight)
+      setCanExpand(paragraph.scrollHeight > lineHeight * 3 + 1)
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(paragraph)
+    measure()
+    return () => observer.disconnect()
+  }, [content])
+
+  return <>
+    <p ref={paragraphRef} id={paragraphId} className={`community-quote__body${expanded ? ' community-quote__body--expanded' : ''}`}>{content}</p>
+    {canExpand && <button type="button" className="community-quote__expand" aria-expanded={expanded} aria-controls={paragraphId}
+      onClick={() => setExpanded(current => !current)}>{expanded ? '접기' : '...더보기'}</button>}
+  </>
+}
+
 function ReviewQuotes({ reviews, scrollable = false, limit, showRating = false, photos, onPhotoOpen }: {
   reviews: readonly CommunityReview[]
   scrollable?: boolean
@@ -176,7 +202,7 @@ function ReviewQuotes({ reviews, scrollable = false, limit, showRating = false, 
         <span className="community-quote__weather"><ReviewEnvironmentBadge environment={review.environment} compact /></span></div>
         <div className="community-quote__author-row"><span className="community-quote__author">{review.author ?? '나'}</span>
           {showRating && review.rating != null && <span className="community-quote__rating"><ReviewRating value={review.rating} /></span>}</div>
-        <p>{review.content}</p>
+        <ExpandableReviewText content={review.content} />
         </div>
     </div></div>)}
   </div>
@@ -301,9 +327,13 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
   const [lightboxPhotoId, setLightboxPhotoId] = useState<string | null>(null)
   const [detailSpotFocus, setDetailSpotFocus] = useState<{ coordinate: Coordinate; request: number; zoom: number } | null>(null)
   const [draft, setDraft] = useState<ReviewDraft>(() => blankDraft('mountain', initialMountainId ?? ''))
-  const [pendingSpot, setPendingSpot] = useState<PendingSpotRegistration | null>(null)
   const [registrationError, setRegistrationError] = useState<RegistrationError | null>(null)
   const [pickerSpotId, setPickerSpotId] = useState<string | null>(null)
+  const [spotEligibility, setSpotEligibility] = useState<{ status: 'idle' | 'loading' | 'eligible' | 'ineligible'; message: string; alreadyReviewed?: boolean }>({ status: 'idle', message: '' })
+  const spotEligibilityRequest = useRef<AbortController | null>(null)
+  useEffect(() => {
+    if (screen !== 'newSpot' && screen !== 'spotPicker') spotEligibilityRequest.current?.abort()
+  }, [screen])
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
@@ -374,6 +404,11 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
         ? toEligibleHikes(initialReviewEligibility, loadedCourses, mountainId)
         : []
       setEligibleCourses(eligibleHikes)
+      if (initialScreen === 'newSpot' || initialScreen === 'spotPicker') {
+        setReviewEligibleCourses(eligibleHikes)
+        setDraft(current => current.kind === 'spot' && current.completedHikeId
+          ? current : { ...blankDraft('spot', ''), completedHikeId: eligibleHikes[0]?.id })
+      }
       if (initialScreen === 'review') setReviewEligibleCourses(initialReviewHikes)
       setSpotHikeId(current => eligibleHikes.some(hike => hike.id === current) ? current : eligibleHikes[0]?.id ?? '')
       setDraft(current => current.kind === 'mountain' && !current.completedHikeId && initialReviewHikes[0]
@@ -397,7 +432,10 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
       .then(result => {
         const eligibleHikes = toEligibleHikes(result, courses, mountainId)
         setEligibleCourses(eligibleHikes)
+        setReviewEligibleCourses(eligibleHikes)
         setSpotHikeId(current => eligibleHikes.some(hike => hike.id === current) ? current : eligibleHikes[0]?.id ?? '')
+        setDraft(current => current.kind === 'spot' && current.completedHikeId
+          ? current : { ...blankDraft('spot', ''), completedHikeId: eligibleHikes[0]?.id })
         const completedCourse = courses.find(course => course.id === eligibleHikes[0]?.courseId)
         if (completedCourse) setDetailCourseId(completedCourse.id)
       })
@@ -468,7 +506,6 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
     : courses.find(course => course.id === registrationHike?.courseId)
   const registrationSpotKey = `${mountainId}:${registrationCourse?.id ?? ''}`
   const registrationSpots = registrationSpotPage.key === registrationSpotKey ? registrationSpotPage.spots : []
-
   useEffect(() => {
     if ((screen !== 'spotPicker' && screen !== 'newSpot') || !mountainId || !registrationCourse?.id) return
     const controller = new AbortController()
@@ -685,7 +722,6 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
       zoom: MOUNTAIN_SELECT_FOCUS_ZOOM, resetZoom: true }))
   }
   const visibleSpots = useMemo(() => spots.filter(spot => spot.mountainId === mountainId && !isSpotHidden(votes[spot.id])), [spots, votes, mountainId])
-  const visibleRegistrationSpots = registrationSpots.filter(spot => spot.mountainId === mountainId && !isSpotHidden(votes[spot.id]))
   const visibleMapSpots = useMemo(() => mapSpots.filter(spot => spot.mountainId === mountainId && !isSpotHidden(votes[spot.id])), [mapSpots, votes, mountainId])
   const filteredSpots = useMemo(() => mapCategory === 'spot' && spotTypeFilter !== 'all'
     ? visibleMapSpots.filter(spot => spot.type === spotTypeFilter) : visibleMapSpots, [mapCategory, spotTypeFilter, visibleMapSpots])
@@ -727,10 +763,7 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
     })
     return () => window.cancelAnimationFrame(frame)
   }, [screen, selectedSpotHidden, rootRef])
-  const draftSpot = spots.find(spot => spot.id === draft.targetId) ?? (pendingSpot ? {
-    id: 'pending', targetId: '', targetType: 'USER_SPOT' as const, name: pendingSpot.name, type: pendingSpot.type,
-    coordinate: pendingSpot.coordinate, mountainId, baselinePhotos: 0, baselineReviews: 0, photos: [],
-  } : undefined)
+  const draftSpot = spots.find(spot => spot.id === draft.targetId)
   const activePhotoKind: ReviewKind | null = screen === 'photoAlbum' || screen === 'photoReview' ? galleryKind
     : screen === 'mountainDetail' || (screen === 'map' && mapCategory === 'mountain') ? 'mountain'
       : screen === 'spotDetail' ? 'spot' : screen === 'courseDetail' ? 'course' : null
@@ -980,8 +1013,13 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
       if (!selected) { notify(reviewEligibilityMessage); return }
       setDraft({ ...blankDraft(kind, selected.courseId), completedHikeId: selected.id })
     } else setDraft({ ...blankDraft(kind, targetId), completedHikeId: targetEligibleHikes[0].id })
-    if (screen === 'spotPicker' && screens.includes('review')) back()
-    else move('review')
+    if (kind === 'spot') {
+      setEligibleCourses(targetEligibleHikes)
+      setSpotHikeId(targetEligibleHikes[0].id)
+      setPickerSpotId(targetId)
+      setSpotEligibility({ status: 'eligible', message: '' })
+      move('newSpot')
+    } else move('review')
   }
   const startMapReview = async (kind: ReviewKind) => {
     if (kind === 'mountain') { await beginReview('mountain', mountainId); return }
@@ -991,11 +1029,14 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
       const eligibleHikes = toEligibleHikes(eligibility, visibleCourseTargets, mountainId)
       if (eligibleHikes.length === 0) { notify(reviewEligibilityMessage); return }
       setEligibleCourses(eligibleHikes)
+      setReviewEligibleCourses(eligibleHikes)
       setSpotHikeId(eligibleHikes[0].id)
       setDetailCourseId(eligibleHikes[0].courseId)
       setPickerSpotId(null)
-      setDraft(blankDraft('spot', ''))
-      move('spotPicker')
+      setSpotEligibility({ status: 'idle', message: '' })
+      setDraft({ ...blankDraft('spot', ''), completedHikeId: eligibleHikes[0].id })
+      if (screen === 'review') setScreens(current => [...current.slice(0, -1), 'newSpot'])
+      else move('newSpot')
     } catch (error) {
       notify(error instanceof Error ? error.message : '최근 산행 정보를 불러오지 못했어요.')
     }
@@ -1011,11 +1052,52 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
     setDraft(current => ({ ...current, ...patch }))
     setErrors(current => { const next = { ...current }; for (const key of Object.keys(patch)) delete next[key]; return next })
   }
-  const submitReview = async () => {
+  const selectRegistrationSpot = (spot: CommunitySpot) => {
+    spotEligibilityRequest.current?.abort()
+    const controller = new AbortController()
+    spotEligibilityRequest.current = controller
+    setPickerSpotId(spot.id)
+    updateDraft({ kind: 'spot', targetId: spot.id, completedHikeId: spotHikeId })
+    setSpotEligibility({ status: 'loading', message: '' })
+    setReviewEligibleCourses([])
+    void communityApi.spotEligibility(mountainId, spot.targetType, spot.targetId, controller.signal, Number(spotHikeId))
+      .then(result => {
+        if (controller.signal.aborted) return
+        const matchingHike = result.hikes.find(hike => String(hike.hikeRecordId) === spotHikeId)
+        if (result.eligibilityCode !== 'ELIGIBLE' || !matchingHike) {
+          setSpotEligibility({ status: 'ineligible', message: result.reason ?? reviewEligibilityMessage,
+            alreadyReviewed: result.eligibilityCode === 'ALREADY_REVIEWED' || result.eligibilityCode === 'ELIGIBLE' && !matchingHike })
+          return
+        }
+        setReviewEligibleCourses(toEligibleHikes(result, visibleCourseTargets, mountainId))
+        setSpotEligibility({ status: 'eligible', message: '' })
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) setSpotEligibility({ status: 'ineligible',
+          message: error instanceof Error ? error.message : '후기 작성 조건을 확인하지 못했습니다.' })
+      })
+  }
+  const selectNewSpotPosition = () => {
+    spotEligibilityRequest.current?.abort()
+    setPickerSpotId(null)
+    updateDraft({ kind: 'spot', targetId: '', completedHikeId: spotHikeId })
+    setReviewEligibleCourses(eligibleCourses.filter(hike => hike.id === spotHikeId))
+    setSpotEligibility({ status: 'idle', message: '' })
+  }
+  const selectRegistrationCourse = (hikeId: string) => {
+    spotEligibilityRequest.current?.abort()
+    setSpotHikeId(hikeId)
+    setPickerSpotId(null)
+    updateDraft({ kind: 'spot', targetId: '', completedHikeId: hikeId })
+    setReviewEligibleCourses(eligibleCourses.filter(hike => hike.id === hikeId))
+    setSpotEligibility({ status: 'idle', message: '' })
+  }
+  const submitReview = async (newSpot?: PendingSpotRegistration) => {
+    const spotToCreate = newSpot
     if (reviewEligibleCourses.length === 0 || submitting) { notify(reviewEligibilityMessage); return }
     const next: Record<string, string> = {}
     if (draft.kind === 'course' && draft.rating === 0) next.rating = '평점을 선택해 주세요.'
-    if (draft.kind === 'spot' && !pendingSpot && !spots.some(spot => spot.id === draft.targetId && !isSpotHidden(votes[spot.id]))) next.target = '후기를 남길 스팟을 선택해 주세요.'
+    if (draft.kind === 'spot' && !spotToCreate && !spots.some(spot => spot.id === draft.targetId && !isSpotHidden(votes[spot.id]))) next.target = '후기를 남길 스팟을 선택해 주세요.'
     if (draft.kind === 'course' && !reviewEligibleCourses.some(hike => hike.courseId === draft.targetId && hike.id === draft.completedHikeId)) next.target = '후기를 남길 코스를 다시 선택해 주세요.'
     if (!draft.completedHikeId) next.target = '후기를 작성할 수 있는 산행 기록이 없습니다.'
     if (!draft.content.trim()) next.content = '후기 내용을 입력해 주세요.'
@@ -1030,11 +1112,11 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
     let createdSpot: CommunitySpot | undefined
     let created: CommunityReviewDto
     try {
-      if (draft.kind === 'spot' && pendingSpot) {
+      if (draft.kind === 'spot' && spotToCreate) {
         const result = await communityApi.createSpot(mountainId, {
-          clientRequestId: pendingSpot.clientRequestId,
-          hikeRecordId: Number(draft.completedHikeId), type: pendingSpot.type, name: pendingSpot.name,
-          coordinate: pendingSpot.coordinate, confirmDistinct: pendingSpot.distinct, reviewContent: draft.content.trim(),
+          clientRequestId: spotToCreate.clientRequestId,
+          hikeRecordId: Number(draft.completedHikeId), type: spotToCreate.type, name: spotToCreate.name,
+          coordinate: spotToCreate.coordinate, confirmDistinct: spotToCreate.distinct, reviewContent: draft.content.trim(),
           ...environmentMetadata,
         })
         created = result.review
@@ -1051,7 +1133,7 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
         })
       }
     } catch (error) {
-      setRegistrationError(error instanceof CommunityApiError && error.status === 409 && !pendingSpot
+      setRegistrationError(error instanceof CommunityApiError && error.status === 409 && !spotToCreate
         ? { title: '이미 작성한 후기예요', body: duplicateReviewMessage(draft.kind) }
         : { title: '등록하지 못했어요', body: '네트워크 연결을 확인한 후 다시 시도해 주세요.' })
       setSubmitting(false)
@@ -1079,7 +1161,6 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
           photoCount: (current?.photoCount ?? 0) + uploaded.length }
       })
       setErrors({})
-      setPendingSpot(null)
       if (onSpotRegistered && draft.kind === 'spot') { onSpotRegistered(); return }
       const detail: CommunityScreen = draft.kind === 'mountain' ? 'mountainDetail' : draft.kind === 'spot' ? 'spotDetail' : 'courseDetail'
       if (targetSpot) focusSpot(targetSpot.id)
@@ -1142,16 +1223,6 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
       ? visibleCourseTargets.map(course => ({ id: course.id, name: course.name, coordinate: courseCenter(course),
         kind: 'course' as const, color: communityCourseColor(course.id) })) : []),
   ]
-  const activePickerPosition = spotRegistrationMode === 'active' ? activeHike?.currentPosition : undefined
-  const spotPickerFocus = useMemo(() => activePickerPosition
-    ? { coordinate: activePickerPosition, request: 1, zoom: 16, resetZoom: true }
-    : null, [activePickerPosition])
-  const pickSpotMarkers: CommunityMapMarker[] = [
-    ...visibleRegistrationSpots.map(spot => ({ id: spot.id, name: spot.name,
-      coordinate: spot.coordinate, kind: 'spot' as const, spotType: spot.type, selected: pickerSpotId === spot.id })),
-    ...(activePickerPosition ? [{ id: 'active-position', name: '현재 위치', coordinate: activePickerPosition,
-      kind: 'current-location' as const }] : []),
-  ]
   function handleBottomNavigation(destination: BottomDestination) {
     if (destination === 'community') {
       setScreens(['mountainSelect'])
@@ -1172,8 +1243,8 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
   const title = screen === 'mountainSelect' ? '산 선택' : screen === 'map' ? '커뮤니티 지도'
     : screen === 'mountainDetail' ? `${mountain.name} 후기` : screen === 'spotDetail' ? '스팟 상세' : screen === 'mountainReviewList' || screen === 'spotReviewList' || screen === 'courseReviewList' ? '후기 목록'
       : screen === 'courseDetail' ? '코스 상세' : screen === 'review' ? `${draft.kind === 'mountain' ? '산' : draft.kind === 'spot' ? '스팟' : '코스'} 후기 작성`
-        : screen === 'spotPicker' ? '스팟 위치 선택'
-          : screen === 'photoAlbum' ? '사진첩' : screen === 'photoReview' ? '사진 후기' : '새 스팟 등록'
+        : screen === 'spotPicker' || screen === 'newSpot' ? '스팟 후기 작성'
+          : screen === 'photoAlbum' ? '사진첩' : screen === 'photoReview' ? '사진 후기' : ''
   const mountainReviewContent = communityLoading
     ? <CommunityRowsSkeleton count={2} />
     : mountainReviewTotal === 0
@@ -1431,56 +1502,19 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
       onChange={updateDraft} onError={notify} onChooseSpot={() => { setSpotHikeId(draft.completedHikeId ?? ''); setPickerSpotId(draft.targetId || null); move('spotPicker') }}
       onNewSpot={() => move('newSpot')} onSubmit={submitReview} />}
 
-    {screen === 'spotPicker' && <div className="community-form-layout community-picker">
-      <div className="community-form-layout__scroll"><h2>스팟 위치 선택</h2>
-        {spotRegistrationMode === 'postHike' && spotRegistrationCourses.length > 0 && <fieldset className="community-course-options community-picker__courses">
-          <legend className="community-field-label">최근에 다녀온 코스</legend>
-          {spotRegistrationCourses.map(course => <label key={course.hikeRecordId} className="community-course-option">
-            <input type="radio" name="picker-course" checked={course.hikeRecordId === spotHikeId}
-              onChange={() => { setSpotHikeId(course.hikeRecordId); setPickerSpotId(null) }} />
-            <span className="community-course-option__indicator" aria-hidden="true" />
-            <span className="community-course-option__copy"><strong>{course.name}</strong>
-              <small>{new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(course.finishedAt))} 완료</small></span>
-          </label>)}
-        </fieldset>}
-        <div className="community-picker__map"><CommunityMap markers={pickSpotMarkers} mountainId={terrainMountainId} center={registrationCourse?.coordinates[3] ?? mountain.position as Coordinate} zoom={14.8}
-          className="community-page__map--picker"
-          focusTarget={spotPickerFocus ?? undefined} fitHighlightedRoute={!spotPickerFocus}
-          showRoute={(registrationCourse?.coordinates.length ?? 0) > 1} highlightedRoute={registrationCourse?.coordinates}
-          onViewportChange={reportMapBounds} onMarkerSelect={marker => { if (marker.kind === 'spot') setPickerSpotId(marker.id) }} ariaLabel="등록된 스팟 선택" /></div>
-        <p className="community-picker__selection">{visibleRegistrationSpots.find(spot => spot.id === pickerSpotId)?.name ? `선택한 스팟 · ${visibleRegistrationSpots.find(spot => spot.id === pickerSpotId)?.name}` : '스팟을 선택해 주세요.'}</p>
-        <button type="button" className="community-inline-link" onClick={() => move('newSpot')}>찾는 스팟이 없나요? 새 스팟 등록</button>
-      </div><div className="community-form-layout__action"><Button fullWidth label="이 스팟으로 후기 작성" onClick={() => {
-        if (!pickerSpotId || !visibleRegistrationSpots.some(spot => spot.id === pickerSpotId)) { notify('스팟을 선택해 주세요.'); return }
-        void beginReview('spot', pickerSpotId)
-      }} /></div>
-    </div>}
-
-    {screen === 'newSpot' && <SpotRegistration spots={registrationSpots} votes={votes} mountainId={mountainId} mountainCenter={mountain.position as Coordinate}
+    {(screen === 'newSpot' || screen === 'spotPicker') && <SpotRegistration key={spotHikeId} spots={registrationSpots} votes={votes} mountainId={mountainId} mountainCenter={mountain.position as Coordinate}
       initialCoordinate={spotRegistrationMode === 'active' ? activeHike?.currentPosition : undefined}
-      initialSpot={pendingSpot ?? undefined}
+      draft={draft} selectedSpotId={pickerSpotId} preselectedSpot={spots.find(spot => spot.id === pickerSpotId)}
+      eligibilityStatus={spotEligibility.status} eligibilityMessage={spotEligibility.message}
+      alreadyReviewed={spotEligibility.alreadyReviewed ?? false}
+      submitting={submitting} errors={errors} onDraftChange={updateDraft}
+      onSelectSpot={selectRegistrationSpot} onSelectNew={selectNewSpotPosition}
+      onSubmitExisting={() => { void submitReview() }}
       terrainMountainId={terrainMountainId} routeCoordinates={registrationCourse?.coordinates} mode={spotRegistrationMode}
       onViewportChange={reportMapBounds}
-      recentCourses={spotRegistrationCourses} selectedHikeId={spotHikeId} onCourseSelect={setSpotHikeId} onError={notify}
-      onCreate={async (spot, distinct) => {
-        const hike = eligibleCourses.find(item => item.id === spotHikeId) ?? eligibleCourses[0]
-        if (!hike) { notify(reviewEligibilityMessage); return }
-        setPendingSpot({ name: spot.name, type: spot.type, coordinate: spot.coordinate, distinct, clientRequestId: crypto.randomUUID() })
-        setReviewEligibleCourses(eligibleCourses)
-        if (screens.includes('review')) { updateDraft({ kind: 'spot', targetId: '', completedHikeId: hike.id }); setScreens(current => current.slice(0, -1)) }
-        else {
-          setDraft({ ...blankDraft('spot', ''), completedHikeId: hike.id })
-          setScreens(current => spotRegistrationMode === 'active' ? [...current, 'review'] : ['mountainSelect', 'map', 'review'])
-        }
-      }}
-      onUseExisting={spot => {
-        const hike = eligibleCourses.find(item => item.id === spotHikeId) ?? eligibleCourses[0]
-        if (!hike) { notify(reviewEligibilityMessage); return }
-        setPendingSpot(null)
-        setDetailSpotId(spot.id)
-        setReviewEligibleCourses(eligibleCourses)
-        if (screens.includes('review')) { updateDraft({ kind: 'spot', targetId: spot.id, completedHikeId: hike.id }); setScreens(current => current.slice(0, -1)) }
-        else { setDraft({ ...blankDraft('spot', spot.id), completedHikeId: hike.id }); setScreens(['mountainSelect', 'map', 'review']) }
+      recentCourses={spotRegistrationCourses} selectedHikeId={spotHikeId} onCourseSelect={selectRegistrationCourse} onError={notify}
+      onCreate={async (spot, distinct, clientRequestId) => {
+        await submitReview({ name: spot.name, type: spot.type, coordinate: spot.coordinate, distinct, clientRequestId })
       }} />}
 
     {registrationError && <ModalLayer className="community-registration-error" onDismiss={() => {

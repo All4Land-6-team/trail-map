@@ -30,10 +30,10 @@
 .community-map__pin .af-spot-marker::before { position:absolute; inset:6px; border:1px solid currentColor; border-radius:50%; background:#fff; content:""; }
 .community-map__pin .af-spot-marker>.af-icon { position:relative; z-index:1; }
 .community-map__pin .af-spot-marker__label { position:absolute; top:calc(50% + 19px); left:50%; width:max-content; max-width:116px; overflow:hidden; transform:translateX(-50%); padding:3px 6px; border-radius:6px; color:var(--af-ink); background:#fff; font-size:10px; line-height:15px; text-overflow:ellipsis; white-space:nowrap; box-shadow:0 1px 5px rgb(23 71 54 / 8%); }
-.community-picker .community-map__pin--selected { z-index:4; }
-.community-picker .community-map__pin--selected .af-spot-marker::before { border:2px solid var(--af-green); box-shadow:0 0 0 3px #fff,0 2px 8px rgb(23 113 83 / 28%); }
-.community-picker .community-map__pin--selected .af-spot-marker::after { position:absolute; z-index:2; top:1px; right:1px; display:grid; width:16px; height:16px; place-items:center; border:2px solid #fff; border-radius:50%; color:#fff; background:var(--af-green); content:"\2713"; font-size:10px; font-weight:900; line-height:1; }
-.community-picker .community-map__pin--selected .af-spot-marker__label { color:#fff; background:var(--af-green); box-shadow:0 2px 8px rgb(23 113 83 / 24%); font-weight:700; }
+.community-register .community-map__pin--selected { z-index:4; }
+.community-register .community-map__pin--selected .af-spot-marker::before { border:2px solid var(--af-green); box-shadow:0 0 0 3px #fff,0 2px 8px rgb(23 113 83 / 28%); }
+.community-register .community-map__pin--selected .af-spot-marker::after { position:absolute; z-index:2; top:1px; right:1px; display:grid; width:16px; height:16px; place-items:center; border:2px solid #fff; border-radius:50%; color:#fff; background:var(--af-green); content:"\2713"; font-size:10px; font-weight:900; line-height:1; }
+.community-register .community-map__pin--selected .af-spot-marker__label { color:#fff; background:var(--af-green); box-shadow:0 2px 8px rgb(23 113 83 / 24%); font-weight:700; }
 .community-page__map--main .community-map__pin .af-spot-marker__label { display:none; }
 .community-page__map--detail .community-map__pin .af-spot-marker__label { display:none; }
 .community-page__map--main[data-marker-mode="overview"] .af-mountain-marker--point { width:44px; height:44px; justify-content:center; }
@@ -211,7 +211,8 @@
 .community-gallery-album .community-gallery-page__intro { margin-bottom:16px; }
 .community-review-list-page .community-quote-list { margin-top:14px; }
 .community-review-list-page { min-height:0; max-height:none; overflow-y:auto; padding-bottom:calc(24px + var(--community-nav-height)); }
-.community-review-list-page .community-quote { padding:14px; border:1px solid var(--af-line); background:#fff; font-size:13px; line-height:20px; }
+.community-review-list-page .community-quote { box-sizing:border-box; min-height:138px; padding:14px; border:1px solid var(--af-line); background:#fff; font-size:13px; line-height:20px; }
+.community-review-list-page .community-quote__row { min-height:108px; }
 .community-gallery-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .community-gallery-grid .community-gallery-tile { width:100%; height:auto; aspect-ratio:1; }
 .community-gallery-grid__skeleton { width:100%; aspect-ratio:1; border-radius:12px; background:#dce9dc; animation:community-skeleton-pulse 1.4s ease-in-out infinite alternate; }
@@ -227,7 +228,7 @@
 .community-gallery-review__image img { display:block; width:auto; max-width:100%; height:auto; max-height:min(58dvh,560px); object-fit:contain; }
 .community-gallery-review__image .community-gallery-placeholder { min-height:180px; justify-content:center; }
 .community-gallery-review__image .community-gallery-placeholder small { font-size:12px; }
-.community-gallery-review__text { margin-top:14px; padding:15px; border-radius:12px; color:var(--af-ink); background:#fff; font-size:13px; line-height:21px; }
+.community-gallery-review__text { margin-top:14px; padding:15px; border-radius:12px; color:var(--af-ink); background:#fff; font-size:12px; line-height:20px; }
 .community-gallery-review__text--loading { box-sizing:border-box; min-height:112px; }
 .community-gallery-review-skeleton__copy { display:flex; flex-direction:column; gap:12px; }
 .community-gallery-review-skeleton__copy span { width:35%; height:13px; border-radius:7px; background:#dce9dc; animation:community-skeleton-pulse 1.4s ease-in-out infinite alternate; }
@@ -235,7 +236,8 @@
 .community-gallery-review-skeleton__copy span:nth-child(3) { width:65%; }
 @media(prefers-reduced-motion:reduce) { .community-gallery-review-skeleton__copy span { animation:none; } }
 .community-gallery-review__record { display:flex; min-width:0; align-items:center; justify-content:space-between; gap:8px; color:#617b6c; font-size:12px; line-height:24px; }
-.community-gallery-review__weather,.community-gallery-review__rating { display:flex; width:72px; flex:none; align-items:center; justify-content:center; }
+.community-gallery-review__weather,.community-gallery-review__rating { display:flex; width:72px; flex:none; align-items:center; justify-content:flex-start; }
+.community-gallery-review__rating .review-rating { margin-left:4px; }
 .community-gallery-review__author-row { display:flex; min-width:0; align-items:center; justify-content:space-between; gap:8px; margin-top:2px; }
 .community-gallery-review__author-row > strong { min-width:0; overflow:hidden; flex:1; text-overflow:ellipsis; white-space:nowrap; }
 .community-gallery-review__author-row span { color:var(--af-green); font-weight:700; }
@@ -245,12 +247,17 @@
 .community-quote-list { display:flex; flex-direction:column; gap:6px; }
 .community-quote { position:relative; padding:12px 13px; border-radius:12px; background:#f3f7f1; font-size:11px; line-height:16px; }
 .community-quote__row { display:flex; align-items:center; gap:10px; }
-.community-quote__text { flex:1; min-width:0; }
+.community-quote__text { position:relative; flex:1; min-width:0; }
 .community-quote__record-row { display:flex; min-width:0; height:24px; align-items:center; justify-content:space-between; gap:6px; color:#617b6c; }
-.community-quote__weather,.community-quote__rating { display:flex; width:72px; flex:none; align-items:center; justify-content:center; }
+.community-quote__weather,.community-quote__rating { display:flex; width:72px; flex:none; align-items:center; justify-content:flex-start; }
+.community-quote__rating .review-rating { margin-left:4px; }
 .community-quote__author-row { display:flex; min-width:0; height:18px; align-items:center; justify-content:space-between; gap:7px; }
 .community-quote__author { min-width:0; overflow:hidden; flex:1; color:var(--af-ink); font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
-.community-quote__text p { display:-webkit-box; overflow:hidden; margin:5px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.community-quote__body { display:-webkit-box; overflow:hidden; margin:5px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; -webkit-box-orient:vertical; -webkit-line-clamp:3; }
+.community-quote__body--expanded { display:block; overflow:visible; }
+.community-quote__expand { position:absolute; right:0; bottom:0; min-height:20px; padding:0 0 0 12px; border:0; color:var(--af-green-dark); background:linear-gradient(90deg,transparent 0,#fff 12px); font:600 11px/20px "Noto Sans KR",sans-serif; cursor:pointer; }
+.community-quote__body--expanded + .community-quote__expand { position:static; min-height:32px; margin-top:2px; padding:4px 0; background:transparent; }
+.community-quote__expand:focus-visible { outline:2px solid var(--af-green); outline-offset:2px; }
 .community-quote__photo { position:relative; flex:none; width:48px; height:48px; overflow:hidden; padding:0; border:0; border-radius:8px; background:#e8f1e7; cursor:pointer; }
 .community-quote__photo img { display:block; width:100%; height:100%; object-fit:cover; }
 .community-quote__photo-count { position:absolute; right:3px; bottom:3px; padding:1px 4px; border-radius:5px; color:#fff; background:rgb(17 45 37 / 78%); font-size:9px; font-weight:700; line-height:14px; }
@@ -355,13 +362,24 @@
 .community-target-card small { color:#617b6c; font-size:11px; }
 .community-target-card>span:last-child { flex:none; color:var(--af-green-dark); font-size:11px; }
 .community-inline-link { min-height:44px; margin-top:5px; padding:8px 0; border:0; color:var(--af-green-dark); background:transparent; font:700 11px/16px "Noto Sans KR",sans-serif; text-align:left; text-decoration:underline; }
-.community-picker__map { height:min(37dvh,305px); min-height:180px; overflow:hidden; border:1px solid var(--af-line); border-radius:13px; }
-.community-picker__courses { margin-bottom:12px; }
-.community-picker__selection,.community-register__location { min-height:42px; margin:12px 0 0; padding:11px 13px; border-radius:10px; color:var(--af-ink); background:#e8f0e5; font-size:11px; }
+.community-register__location { min-height:42px; margin:12px 0 0; padding:11px 13px; border-radius:10px; color:var(--af-ink); background:#e8f0e5; font-size:11px; }
 .community-register__location { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 .community-register__location span { min-width:0; line-height:16px; }
 .community-register__location button { flex:none; min-height:32px; padding:5px 8px; border:1px solid var(--af-green); border-radius:8px; color:var(--af-green-dark); background:#fff; font:700 10px/14px "Noto Sans KR",sans-serif; }
 .community-register__location button:disabled { opacity:.55; }
+.community-register__eligibility { margin:8px 0 0; color:#617b6c; font-size:11px; line-height:16px; }
+.community-register__sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+.community-register__notice { display:flex; gap:10px; margin-top:12px; padding:13px; border:1px solid var(--af-line); border-radius:12px; color:var(--af-ink); background:#fff; }
+.community-register__existing-content,.community-register__notice { animation:community-register-result-in 180ms ease-out both; }
+@keyframes community-register-result-in { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
+.community-register__action .af-button { transition:background-color 180ms ease,color 180ms ease; }
+.community-register__action .af-button:disabled[data-checking] { color:#fff; background:var(--af-green); }
+@media(prefers-reduced-motion:reduce) { .community-register__existing-content,.community-register__notice { animation:none; } .community-register__action .af-button { transition:none; } }
+.community-register__notice-icon { display:grid; width:28px; height:28px; flex:none; place-items:center; border-radius:50%; color:var(--af-green); background:#e8f1e7; }
+.community-register__notice strong { display:block; font-size:12px; line-height:19px; }
+.community-register__notice p { margin:3px 0 0; color:#617b6c; font-size:11px; line-height:17px; }
+.community-register__notice button { min-height:32px; margin-top:7px; padding:4px 0; border:0; color:var(--af-green-dark); background:transparent; font:700 11px/20px "Noto Sans KR",sans-serif; cursor:pointer; }
+.community-register__notice button:focus-visible { outline:2px solid var(--af-green); outline-offset:2px; }
 .community-register__map { height:min(29dvh,220px); min-height:170px; overflow:hidden; border:1px solid var(--af-line); border-radius:14px; }
 .community-register__courses { margin-bottom:12px; }
 .community-register__courses .community-course-option { min-height:58px; }
@@ -374,7 +392,6 @@
 .community-register__name .af-field__box { min-height:47px; }
 .community-duplicates { margin:20px 0 0; padding:12px; border:1px solid var(--af-line); border-radius:12px; background:#fff; }
 .community-duplicates h3 { margin:0 0 5px; font-size:13px; }
-.community-duplicates p { margin:0 0 9px; color:#617b6c; font-size:11px; line-height:17px; }
 .community-duplicate-card { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:7px 0; padding:8px; border-radius:9px; background:#f3f7f1; }
 .community-duplicate-card__photo { display:grid; flex:none; width:44px; height:44px; overflow:hidden; place-items:center; border-radius:8px; background:#e4eee1; }
 .community-duplicate-card__photo img { width:100%; height:100%; object-fit:cover; }

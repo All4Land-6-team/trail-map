@@ -590,7 +590,7 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
     </div>}
     {markerPlacements.map(({ key: groupKey, group, element }) => {
       const choiceOpen = visibleClusterChoice?.key === groupKey
-      return createPortal(<div
+      return createPortal(<div onClick={event => event.stopPropagation()}
         className={`community-map__pin ${group.length > 1 ? 'community-map__pin--cluster' : `community-map__pin--${group[0].marker.kind}`}${choiceOpen ? ' community-map__pin--cluster-choice' : ''}${group.length === 1 && group[0].marker.selected ? ' community-map__pin--selected' : ''}`}>
         {group.length > 1 ? <>
           <button type="button" className="community-map__cluster"
