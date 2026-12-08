@@ -92,9 +92,8 @@
 .hike-records__period-step:disabled { color: #c3cec6; cursor: default; }
 .hike-records__period-step:focus-visible { outline: 2px solid var(--af-green); outline-offset: 1px; }
 .hike-records__total { display: flex; flex-direction: column; }
-.hike-records__total strong { color: #175a47; font: 900 48px/56px "Noto Sans KR", sans-serif; letter-spacing: .01em; font-variant-numeric: tabular-nums;
-  /* 900이 글꼴의 가장 굵은 단계라 같은 색 외곽선으로 한 번 더 굵게 한다. 획이 붙지 않게 자간을 조금 연다. */
-  -webkit-text-stroke: 1.6px currentColor; paint-order: stroke fill; }
+/* 기록 색(시안 B): 숫자·제목은 차분한 초록, 막대는 연초록, 최고 달·호버는 또렷한 초록 */
+.hike-records__total strong { color: #2f7d5f; font: 900 48px/56px "Noto Sans KR", sans-serif; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
 .hike-records__total span { color: var(--af-ink); font: 700 12px/18px "Noto Sans KR", sans-serif; }
 .hike-records__tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 0; }
 .hike-records__tiles > div { padding: 10px 14px 11px; border-radius: 14px; background: #fff; }
@@ -104,7 +103,7 @@
 
 .hike-records__chart { margin-top: 14px; padding: 14px 16px 12px; border-radius: 16px; background: #fff; }
 .hike-records__chart header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.hike-records__chart h3 { margin: 0; color: #175a47; font: 700 15px/22px "Noto Sans KR", sans-serif; letter-spacing: -.02em; }
+.hike-records__chart h3 { margin: 0; color: #2f7d5f; font: 700 15px/22px "Noto Sans KR", sans-serif; letter-spacing: -.02em; }
 .hike-records__chart header p { margin: 0; color: var(--af-ink); font: 400 11px/16px "Noto Sans KR", sans-serif; white-space: nowrap; }
 .hike-records__plot { display: grid; grid-template-columns: 28px 1fr; height: 128px; margin-top: 18px; }
 .hike-records__axis { position: relative; height: 86px; margin: 0; padding: 0; list-style: none; color: #617b6c; font: 400 10px/1 "Noto Sans KR", sans-serif; }
@@ -120,16 +119,16 @@
 .hike-records__bars::after { top: 43px; }
 .hike-records__bars li { display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; }
 .hike-records__bar-area { position: relative; display: flex; width: 100%; height: 86px; align-items: flex-end; justify-content: center; border-bottom: 1px solid #c9d6c8; }
-.hike-records__bar { position: relative; width: min(16px, 70%); border-radius: 3px 3px 0 0; background: #1e7a5c; transition: background .15s; }
-.hike-records__bar--peak .hike-records__bar { background: #175a47; }
+.hike-records__bar { position: relative; width: min(16px, 70%); border-radius: 3px 3px 0 0; background: #a9d4bc; transition: background .15s; }
+.hike-records__bar--peak .hike-records__bar { background: #3f9a72; }
 .hike-records__bars li { outline: none; cursor: default; }
-.hike-records__bar em { position: absolute; z-index: 1; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); color: #175a47; font: 700 11px/14px "Noto Sans KR", sans-serif; font-style: normal; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.hike-records__bar em { position: absolute; z-index: 1; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); color: #2f7d5f; font: 700 11px/14px "Noto Sans KR", sans-serif; font-style: normal; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; }
 /* km는 막대에 마우스를 올리거나 포커스할 때만 보인다 */
 .hike-records__bars li:hover .hike-records__bar em, .hike-records__bars li:focus-visible .hike-records__bar em { opacity: 1; }
-.hike-records__bars li:hover .hike-records__bar, .hike-records__bars li:focus-visible .hike-records__bar { background: #175a47; }
-.hike-records__bars li:focus-visible .hike-records__bar-label { color: #175a47; font-weight: 700; }
+.hike-records__bars li:hover .hike-records__bar, .hike-records__bars li:focus-visible .hike-records__bar { background: #3f9a72; }
+.hike-records__bars li:focus-visible .hike-records__bar-label { color: #2f7d5f; font-weight: 700; }
 .hike-records__bar-label { margin-top: 6px; color: var(--af-ink); font: 400 10px/14px "Noto Sans KR", sans-serif; white-space: nowrap; }
-.hike-records__bar--peak .hike-records__bar-label { color: #175a47; font-weight: 700; }
+.hike-records__bar--peak .hike-records__bar-label { color: #2f7d5f; font-weight: 700; }
 
 .hike-records__recent { margin-top: 20px; }
 .hike-records__recent h3 { margin: 0 0 10px; color: var(--af-ink); font: 700 16px/24px "Noto Sans KR", sans-serif; letter-spacing: -.02em; }
