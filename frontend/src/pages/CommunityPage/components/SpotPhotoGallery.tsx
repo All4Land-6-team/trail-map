@@ -3,6 +3,7 @@ import { Icon } from '../../../components/common/Icon'
 import { ReviewEnvironmentBadge } from '../../../components/review/ReviewEnvironmentBadge'
 import { ReviewRating } from '../../../components/review/ReviewRating'
 import type { CommunityReview, ReviewEnvironment, ReviewKind } from '../../../types/community'
+import { useWheelHorizontalScroll } from '../../../hooks/useWheelHorizontalScroll'
 
 export type CommunityGalleryPhoto = {
   id: string
@@ -29,10 +30,12 @@ function PhotoContent({ photo, onImageSettled }: { photo: CommunityGalleryPhoto;
 }
 
 export function CommunityPhotoStrip({ photos, onOpen, onViewAll, kindLabel, headingAside, totalCount, endRef }: GalleryProps & { onViewAll: () => void; kindLabel: string; headingAside?: ReactNode; totalCount?: number; endRef?: RefObject<HTMLButtonElement | null> }) {
+  const stripRef = useRef<HTMLDivElement>(null)
+  useWheelHorizontalScroll(stripRef, photos.length > 0)
   if (photos.length === 0) return <div className="community-gallery-empty">아직 등록된 사진이 없어요.</div>
   return <>
     <div className="community-gallery-heading"><strong>사진 {totalCount ?? photos.length}장</strong>{headingAside}</div>
-    <div className="community-gallery-strip" role="region" aria-label={`${kindLabel} 사진 가로 목록`} tabIndex={0}>
+    <div ref={stripRef} className="community-gallery-strip" role="region" aria-label={`${kindLabel} 사진 가로 목록`} tabIndex={0}>
       {photos.map((photo, index) => <button type="button" key={photo.id} ref={index === photos.length - 1 ? endRef : undefined} className="community-gallery-tile"
         aria-label={`${index + 1}번째 사진, ${photo.source === 'example' ? '예시 사진' : photo.source === 'review' ? '후기 사진' : '스팟 등록 사진'} 보기`}
         onClick={() => onOpen(photo.id)}><PhotoContent photo={photo} /></button>)}
@@ -67,6 +70,9 @@ export function CommunityPhotoReview({ photo, detail, showDetailSkeleton, detail
   onNext: () => void
 }) {
   const pointerStart = useRef<{ id: number; x: number; y: number } | null>(null)
+  const regionRef = useRef<HTMLElement>(null)
+  // 사진이 바뀌면 이 화면을 새로 그리므로(key) 포커스가 사라진다. 매번 사진 영역에 포커스를 줘서 방향키로 끝까지 넘길 수 있게 한다.
+  useEffect(() => { regionRef.current?.focus({ preventScroll: true }) }, [])
   const [imageLoaded, setImageLoaded] = useState(false)
   const [showImageSkeleton, setShowImageSkeleton] = useState(false)
   useEffect(() => {
@@ -103,7 +109,7 @@ export function CommunityPhotoReview({ photo, detail, showDetailSkeleton, detail
     ? new Date(detail.review.createdAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })
     : detail?.exampleDate ?? '작성일 미기록'
   const content = detail?.review?.content ?? detail?.exampleText ?? '이 사진에 연결된 후기 글은 아직 없어요.'
-  return <section className="community-gallery-page community-gallery-review" role="region" aria-label="사진 후기, 좌우로 밀거나 방향키로 사진 이동"
+  return <section ref={regionRef} className="community-gallery-page community-gallery-review" role="region" aria-label="사진 후기, 좌우로 밀거나 방향키로 사진 이동"
     tabIndex={0} onPointerDown={handlePointerDown} onPointerUp={handlePointerUp} onPointerCancel={() => { pointerStart.current = null }}
     onDragStart={event => event.preventDefault()} onKeyDown={handleKeyDown}>
     <div className="community-gallery-review__top"><h2>사진 후기</h2><span aria-live="polite">{index + 1} / {total}</span></div>

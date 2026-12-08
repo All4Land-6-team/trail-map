@@ -20,6 +20,7 @@ import { CommunityPhotoAlbum, CommunityPhotoReview, CommunityPhotoStrip, type Co
 import { ReviewCarousel } from '../../components/review/ReviewCarousel'
 import { ReviewEnvironmentBadge } from '../../components/review/ReviewEnvironmentBadge'
 import { ReviewRating } from '../../components/review/ReviewRating'
+import { ExpandableReviewText } from '../../components/review/ExpandableReviewText'
 import { ReviewForm } from './components/ReviewForm'
 import { SpotRegistration, type SpotRegistrationCourse } from './components/SpotRegistration'
 import { SpotTypeDropdown } from './components/SpotTypeDropdown'
@@ -176,7 +177,7 @@ function ReviewQuotes({ reviews, scrollable = false, limit, showRating = false, 
         <span className="community-quote__weather"><ReviewEnvironmentBadge environment={review.environment} compact /></span></div>
         <div className="community-quote__author-row"><span className="community-quote__author">{review.author ?? '나'}</span>
           {showRating && review.rating != null && <span className="community-quote__rating"><ReviewRating value={review.rating} /></span>}</div>
-        <p>{review.content}</p>
+        <ExpandableReviewText text={review.content} />
         </div>
     </div></div>)}
   </div>
@@ -667,6 +668,9 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
   }, [reviewKindPickerOpen])
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
+      // 사진 후기는 방향키로 사진을 넘기므로 제목 대신 사진 영역(이름: 사진 후기, 좌우로 밀거나 방향키로 사진 이동)에 포커스를 둔다.
+      const photoReview = screen === 'photoReview' ? rootRef.current?.querySelector<HTMLElement>('.community-gallery-review') : null
+      if (photoReview) { photoReview.focus({ preventScroll: true }); return }
       const heading = rootRef.current?.querySelector<HTMLElement>('.af-top-bar__title')
       heading?.setAttribute('tabindex', '-1')
       heading?.focus({ preventScroll: true })

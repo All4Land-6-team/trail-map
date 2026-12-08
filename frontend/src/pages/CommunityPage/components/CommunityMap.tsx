@@ -138,6 +138,8 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
   // 스팟 상세도 메인 지도에서 고른 2D/3D를 이어받으므로 같은 전환 버튼을 둔다.
   const supportsDimensionToggle = isMainMap || courseDetailDimension !== null
     || (className?.includes('community-page__map--detail-spot') ?? false)
+  // 산 상세(○○ 후기)도 2D/3D 전환 버튼을 둔다. 카메라 기울기는 지형 모드가 직접 맞춘다(terrainCameraManaged 아님).
+  const showDimensionToggle = supportsDimensionToggle || (className?.includes('community-page__map--detail-mountain') ?? false)
   const showMapLayers = isMainMap || (className?.includes('community-page__map--detail') ?? false)
   const wasMainMap = useRef(isMainMap)
   const mainMapViewport = useRef<{ center: Coordinate; zoom: number; bearing: number; pitch: number } | null>(null)
@@ -211,8 +213,10 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
 
   useEffect(() => {
     if (!map) return
-    const onLoad = () => setMapUnavailable(false)
-    const timer = window.setTimeout(() => { if (!map.isStyleLoaded()) setMapUnavailable(true) }, 8000)
+    // 한 번이라도 불러왔으면 실패로 보지 않는다. 3D 지형을 켜는 동안에는 isStyleLoaded()가 잠깐 false가 된다.
+    let loaded = map.isStyleLoaded()
+    const onLoad = () => { loaded = true; setMapUnavailable(false) }
+    const timer = window.setTimeout(() => { if (!loaded && !map.isStyleLoaded()) setMapUnavailable(true) }, 8000)
     map.on('load', onLoad)
     return () => { window.clearTimeout(timer); map.off('load', onLoad) }
   }, [map])
@@ -376,7 +380,9 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
     map.easeTo({ center: focusTarget.coordinate, offset: [0, focusY - mapHeight / 2],
       zoom: targetZoom,
       bearing: focusTarget.resetOrientation ? 0 : undefined,
-      pitch: focusTarget.resetOrientation ? dimension === '3D' ? MAIN_MAP_3D_PITCH : 0 : undefined,
+      // 산 상세는 2D/3D 버튼을 누를 때 지형 상태가 바뀌며 이 이동이 다시 돈다. 기울기를 비워 두면 3D 기울기 이동을 끊으므로 함께 맞춘다.
+      pitch: focusTarget.resetOrientation || className.includes('community-page__map--detail-mountain')
+        ? dimension === '3D' ? MAIN_MAP_3D_PITCH : 0 : undefined,
       duration: reducedMotion ? 0 : 550,
       easing: progress => 1 - (1 - progress) ** 3 })
   }, [map, focusTarget, className, highlightedRoute, highlightedRoutes, fitCourseRoutes3D, cameraLayoutReady, courseCameraKey, isMainMap, courseDetailDimension, settledCourse3DKey, spotDetail3D, spotDetailTerrainReady, terrainStatus, terrainEnabled, dimension])
@@ -576,7 +582,7 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
       <button type="button" onClick={() => { setMapUnavailable(false); setMapRetry(current => current + 1) }}>다시 시도</button></div>}
     {showMapLayers && <div className="community-map__actions af-map-tool-stack">
       <MapLayerAction map={map} />
-      {supportsDimensionToggle && <MapAction className="community-map__dimension" dimensionMode={dimension === '2D' ? '3D' : '2D'}
+      {showDimensionToggle && <MapAction className="community-map__dimension" dimensionMode={dimension === '2D' ? '3D' : '2D'}
         aria-label={`${dimension === '2D' ? '3D' : '2D'} 지도 보기`} aria-pressed={dimension === '3D'}
         aria-busy={terrainEnabled && terrainStatus === 'loading'}
         disabled={!map || mapUnavailable || (terrainEnabled && terrainStatus !== 'ready')}

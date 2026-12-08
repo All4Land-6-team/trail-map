@@ -210,7 +210,11 @@
 .community-gallery-page h2 { margin:0; color:var(--af-ink); font-size:19px; line-height:28px; }
 .community-gallery-album .community-gallery-page__intro { margin-bottom:16px; }
 .community-review-list-page .community-quote-list { margin-top:14px; }
-.community-review-list-page { min-height:0; max-height:none; overflow-y:auto; padding-bottom:calc(24px + var(--community-nav-height)); }
+/* 후기 목록: 상단 바와 "○○ 후기" 제목은 고정하고 후기 목록만 스크롤한다. 스크롤 막대는 숨긴다. */
+.community-review-list-page { display:flex; flex-direction:column; min-height:0; max-height:none; overflow:hidden; padding-bottom:0; }
+.community-review-list-page > h2 { flex:none; }
+.community-review-list-page > .community-quote-list { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; padding-bottom:calc(24px + var(--community-nav-height)); }
+.community-review-list-page > .community-quote-list::-webkit-scrollbar { display:none; }
 .community-review-list-page .community-quote { padding:14px; border:1px solid var(--af-line); background:#fff; font-size:13px; line-height:20px; }
 .community-gallery-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .community-gallery-grid .community-gallery-tile { width:100%; height:auto; aspect-ratio:1; }
@@ -244,13 +248,17 @@
 .community-gallery-review__text p { margin:8px 0 0; white-space:pre-wrap; }
 .community-quote-list { display:flex; flex-direction:column; gap:6px; }
 .community-quote { position:relative; padding:12px 13px; border-radius:12px; background:#f3f7f1; font-size:11px; line-height:16px; }
-.community-quote__row { display:flex; align-items:center; gap:10px; }
+.community-quote__row { display:flex; align-items:flex-start; gap:10px; }
+/* 사진은 글 첫 줄(날짜)에 맞춰 위에 고정한다. 가운데 정렬이면 후기를 펼칠 때 사진이 아래로 따라 내려간다. */
 .community-quote__text { flex:1; min-width:0; }
 .community-quote__record-row { display:flex; min-width:0; height:24px; align-items:center; justify-content:space-between; gap:6px; color:#617b6c; }
 .community-quote__weather,.community-quote__rating { display:flex; width:72px; flex:none; align-items:center; justify-content:center; }
 .community-quote__author-row { display:flex; min-width:0; height:18px; align-items:center; justify-content:space-between; gap:7px; }
 .community-quote__author { min-width:0; overflow:hidden; flex:1; color:var(--af-ink); font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
 .community-quote__text p { display:-webkit-box; overflow:hidden; margin:5px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.community-quote__text p.af-expandable-review--interactive { border-radius:4px; cursor:pointer; }
+.community-quote__text p.af-expandable-review--interactive:focus-visible { outline:2px solid var(--af-green); outline-offset:2px; }
+.community-quote__text p.af-expandable-review--expanded { display:block; overflow:visible; -webkit-line-clamp:unset; }
 .community-quote__photo { position:relative; flex:none; width:48px; height:48px; overflow:hidden; padding:0; border:0; border-radius:8px; background:#e8f1e7; cursor:pointer; }
 .community-quote__photo img { display:block; width:100%; height:100%; object-fit:cover; }
 .community-quote__photo-count { position:absolute; right:3px; bottom:3px; padding:1px 4px; border-radius:5px; color:#fff; background:rgb(17 45 37 / 78%); font-size:9px; font-weight:700; line-height:14px; }
