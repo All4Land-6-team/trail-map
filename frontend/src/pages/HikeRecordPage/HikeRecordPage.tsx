@@ -146,7 +146,9 @@ export function HikeRecordPage() {
     <BottomNavigation className="hike-page__nav" active="myHikes" onNavigate={navigateTab} />
 
     {pickingReview && <ReviewKindPicker reviewed={reviewed} onClose={() => setPickingReview(false)}
-      onSelect={kind => { setPickingReview(false); openReviewWriting(kind, mountainId, hikePaths.record(date, fromRecords)); }} />}
+      onSelect={kind => { setPickingReview(false); openReviewWriting(kind, mountainId, hikePaths.record(date, fromRecords),
+        { recordId: hikeRecordId, courseId: schedule.serverCourseId !== undefined ? String(schedule.serverCourseId) : schedule.courseId,
+          mountainName: schedule.mountainName, courseName: schedule.courseName }); }} />}
   </div>;
 }
 

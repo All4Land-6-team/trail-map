@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../../../components/common/Button'
 import { Field } from '../../../components/common/Field'
 import { Icon } from '../../../components/common/Icon'
@@ -11,11 +11,13 @@ import { isSpotHidden, nearbySpotCandidates, spotCourseDistanceWarning } from '.
 import { formatCourseDistance } from '../../../utils/hikeTracking'
 import { CommunityMap, type CommunityMapMarker } from './CommunityMap'
 import { PhotoField } from './PhotoField'
+import { FixedHikeCard } from './FixedHikeCard'
 
 type Props = {
   spots: readonly CommunitySpot[]
   votes: Record<string, SpotVote>
   mountainId: string
+  mountainName: string
   mountainCenter: Coordinate
   initialCoordinate?: Coordinate
   draft: ReviewDraft
@@ -32,11 +34,19 @@ type Props = {
   onSubmitExisting: () => void
   terrainMountainId?: string
   routeCoordinates?: Coordinate[]
+  mapDataKey: string
+  mapDataReady: boolean
   onViewportChange?: (bounds: { west: number; south: number; east: number; north: number }) => void
   mode: 'active' | 'postHike'
   recentCourses: readonly SpotRegistrationCourse[]
+  fixedHikeId?: string
+  fixedHikeMountainName?: string
+  fixedHikeCourseName?: string
+  recentCoursesStatus: 'loading' | 'loaded' | 'error'
   selectedHikeId?: string
   onCourseSelect: (hikeRecordId: string) => void
+  animateCourseOptions?: boolean
+  onCourseOptionsAnimationStart?: () => void
   onError: (message: string) => void
   onCreate: (spot: Omit<CommunitySpot, 'id' | 'targetId' | 'targetType' | 'baselinePhotos' | 'baselineReviews' | 'photos'>, distinct: boolean, clientRequestId: string) => Promise<void>
 }
@@ -51,11 +61,62 @@ export type SpotRegistrationCourse = {
 
 type LocationState = 'idle' | 'loading' | 'ready' | 'unavailable'
 
-export function SpotRegistration({ spots, votes, mountainId, mountainCenter, initialCoordinate, draft, selectedSpotId, preselectedSpot,
+function SpotCourseInfo() {
+  return <span className="community-course-options__info">
+    <button type="button" aria-label="스팟 후기 작성 조건" aria-describedby="community-spot-review-rule">
+      <span aria-hidden="true">!</span>
+    </button>
+    <span id="community-spot-review-rule" role="tooltip" className="community-course-options__tooltip">
+      최근 24시간 안에 완료한 코스만 표시됩니다.
+    </span>
+  </span>
+}
+
+export function SpotRegistration({ spots, votes, mountainId, mountainName, mountainCenter, initialCoordinate, draft, selectedSpotId, preselectedSpot,
   eligibilityStatus, eligibilityMessage, alreadyReviewed, submitting, errors, onDraftChange, onSelectSpot, onSelectNew, onSubmitExisting,
-  terrainMountainId, routeCoordinates, mode, recentCourses, selectedHikeId, onCourseSelect, onError, onCreate,
+  terrainMountainId, routeCoordinates, mapDataKey, mapDataReady, mode, recentCourses, fixedHikeId, fixedHikeMountainName, fixedHikeCourseName,
+  recentCoursesStatus, selectedHikeId, onCourseSelect, animateCourseOptions, onCourseOptionsAnimationStart, onError, onCreate,
   onViewportChange }: Props) {
   const initialSelection = initialCoordinate
+  const [animateCourses] = useState(animateCourseOptions)
+  const [mapReady, setMapReady] = useState(false)
+  const showMap = useCallback(() => setMapReady(true), [])
+  const [displayedMap, setDisplayedMap] = useState<{ key: string; spots: readonly CommunitySpot[]; route?: Coordinate[] } | null>(
+    mapDataReady ? { key: mapDataKey, spots, route: routeCoordinates } : null,
+  )
+  const [overlayVisible, setOverlayVisible] = useState(true)
+  const [mapShown, setMapShown] = useState(false)
+  useEffect(() => {
+    if (!mapDataReady) return
+    if (!displayedMap || displayedMap.key === mapDataKey) {
+      setDisplayedMap({ key: mapDataKey, spots, route: routeCoordinates })
+      return
+    }
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reducedMotion) {
+      setDisplayedMap({ key: mapDataKey, spots, route: routeCoordinates })
+      return
+    }
+    setOverlayVisible(false)
+    const timer = window.setTimeout(() => {
+      setDisplayedMap({ key: mapDataKey, spots, route: routeCoordinates })
+    }, 80)
+    return () => window.clearTimeout(timer)
+  }, [mapDataKey, mapDataReady, spots, routeCoordinates, displayedMap?.key])
+  useEffect(() => {
+    if (!overlayVisible && displayedMap?.key === mapDataKey) {
+      const frame = window.requestAnimationFrame(() => setOverlayVisible(true))
+      return () => window.cancelAnimationFrame(frame)
+    }
+  }, [displayedMap?.key, mapDataKey, overlayVisible])
+  useEffect(() => {
+    if (!mapReady || !displayedMap || mapShown) return
+    let secondFrame = 0
+    const firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => setMapShown(true))
+    })
+    return () => { window.cancelAnimationFrame(firstFrame); window.cancelAnimationFrame(secondFrame) }
+  }, [mapReady, displayedMap, mapShown])
   const [coordinate, setCoordinate] = useState<Coordinate | null>(initialSelection ?? null)
   const [selection, setSelection] = useState<'existing' | 'new' | null>(selectedSpotId ? 'existing' : initialSelection ? 'new' : null)
   const [currentPosition, setCurrentPosition] = useState<Coordinate | null>(initialCoordinate ?? null)
@@ -70,18 +131,32 @@ export function SpotRegistration({ spots, votes, mountainId, mountainCenter, ini
   const [creating, setCreating] = useState(false)
   const [courseDistanceWarning, setCourseDistanceWarning] = useState<number | null>(null)
   const clientRequestId = useRef({ signature: '', value: crypto.randomUUID() })
+  const previousHikeId = useRef(selectedHikeId)
+  useLayoutEffect(() => {
+    if (mode !== 'postHike' || previousHikeId.current === selectedHikeId) return
+    previousHikeId.current = selectedHikeId
+    setCoordinate(null)
+    setSelection(null)
+    setLocationFocus(null)
+    setType(undefined)
+    setName('')
+    setDistinct(false)
+    setSubmitted(false)
+    setCourseDistanceWarning(null)
+  }, [mode, selectedHikeId])
   const mountainSpots = useMemo(() => {
     const visible = spots.filter(spot => spot.mountainId === mountainId)
     return preselectedSpot?.id === selectedSpotId && !visible.some(spot => spot.id === selectedSpotId)
       ? [...visible, preselectedSpot] : visible
   }, [spots, mountainId, preselectedSpot, selectedSpotId])
   const selectedSpot = mountainSpots.find(spot => spot.id === selectedSpotId)
+  const fixedCourse = recentCourses.find(course => course.hikeRecordId === fixedHikeId)
   const candidates = useMemo(() => coordinate && type ? nearbySpotCandidates(mountainSpots, coordinate, type, votes) : [], [mountainSpots, coordinate, type, votes])
   const selectedCurrentPosition = coordinate && currentPosition
     && Math.abs(coordinate[0] - currentPosition[0]) < 0.000000001
     && Math.abs(coordinate[1] - currentPosition[1]) < 0.000000001
   const markers: CommunityMapMarker[] = [
-    ...mountainSpots.filter(spot => !isSpotHidden(votes[spot.id])).map(spot => ({ id: spot.id, name: spot.name, kind: 'spot' as const,
+    ...(displayedMap?.spots ?? []).filter(spot => !isSpotHidden(votes[spot.id])).map(spot => ({ id: spot.id, name: spot.name, kind: 'spot' as const,
       coordinate: spot.coordinate, spotType: spot.type, targetType: spot.targetType, selected: selection === 'existing' && selectedSpotId === spot.id })),
     ...(currentPosition ? [{ id: 'current-position', name: '현재 위치', kind: 'current-location' as const, coordinate: currentPosition }] : []),
     ...(selection === 'new' && coordinate && !selectedCurrentPosition ? [{ id: 'new-position', name: '선택한 위치', kind: 'point' as const, coordinate, shortLabel: '✓' }] : []),
@@ -151,9 +226,20 @@ export function SpotRegistration({ spots, votes, mountainId, mountainCenter, ini
   return <>
     <div className="community-form-layout community-register">
       <div className="community-form-layout__scroll">
-        <h2>스팟 후기 작성</h2>
-        {mode === 'postHike' && recentCourses.length > 0 && <fieldset className="community-course-options community-register__courses">
-        <legend className="community-field-label">최근에 다녀온 코스</legend>
+        <h2>스팟 후기</h2>
+        {fixedHikeId && <FixedHikeCard mountainName={fixedHikeMountainName ?? mountainName}
+          courseName={fixedCourse?.name ?? fixedHikeCourseName} loading={recentCoursesStatus === 'loading' && !fixedCourse && !fixedHikeCourseName} />}
+        {mode === 'postHike' && !fixedHikeId && recentCoursesStatus === 'loading' && <div className="community-register__courses" role="status" aria-label="최근에 다녀온 코스를 불러오는 중이에요">
+          <span className="community-field-label community-course-options__legend">최근에 다녀온 코스 <SpotCourseInfo /></span>
+          <div className="community-course-option community-course-option--skeleton" aria-hidden="true">
+            <span className="community-course-option__indicator" />
+            <span className="community-course-option__copy"><span /><span /></span>
+          </div>
+        </div>}
+        {mode === 'postHike' && !fixedHikeId && recentCourses.length > 0 && recentCoursesStatus === 'loaded' && <fieldset
+          className={`community-course-options community-register__courses${animateCourses ? ' community-register__courses--enter' : ''}`}
+          onAnimationStart={event => { if (event.animationName === 'community-course-option-enter') onCourseOptionsAnimationStart?.() }}>
+        <legend className="community-field-label community-course-options__legend">최근에 다녀온 코스 <SpotCourseInfo /></legend>
         {recentCourses.map(course => <label key={course.hikeRecordId} className="community-course-option">
           <input type="radio" name="spot-course" checked={course.hikeRecordId === selectedHikeId}
             onChange={() => onCourseSelect(course.hikeRecordId)} />
@@ -162,9 +248,10 @@ export function SpotRegistration({ spots, votes, mountainId, mountainCenter, ini
             <small>{new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(course.finishedAt))} 완료</small></span>
         </label>)}
         </fieldset>}
-        <div className="community-register__map"><CommunityMap markers={markers} mountainId={terrainMountainId} center={mountainCenter} zoom={14}
-        className="community-page__map--select" focusTarget={locationFocus ?? undefined}
-        showRoute={(routeCoordinates?.length ?? 0) > 1} highlightedRoute={routeCoordinates}
+        <div className={`community-register__map${mapShown ? '' : ' community-register__map--loading'}`} aria-busy={!mapShown}>
+        <CommunityMap markers={markers} mountainId={terrainMountainId} center={mountainCenter} zoom={14} onMapLoaded={showMap}
+        className="community-page__map--select" focusTarget={locationFocus ?? undefined} overlayVisible={overlayVisible}
+        showRoute={(displayedMap?.route?.length ?? 0) > 1} highlightedRoute={displayedMap?.route}
         fitHighlightedRoute={!locationFocus}
         onViewportChange={onViewportChange}
         ariaLabel="스팟 또는 새 위치 선택" onMarkerSelect={marker => {
@@ -173,8 +260,10 @@ export function SpotRegistration({ spots, votes, mountainId, mountainCenter, ini
           if (spot) chooseExisting(spot)
         }} onMapSelect={point => { setCoordinate(point); setSelection('new'); setDistinct(false); onSelectNew() }} />
         </div>
-        <div className="community-register__location">
-        <span>{selection === 'existing' ? selectedSpot ? `선택한 스팟 · ${selectedSpot.name}` : '스팟을 선택해 주세요.'
+        <div className={`community-register__location${selection && mode === 'postHike' ? ' community-register__location--hidden' : ''}`}
+          aria-hidden={Boolean(selection && mode === 'postHike')}>
+        <span>{mode === 'postHike' ? '지도에서 다른 스팟이나 새 위치를 선택해 주세요.'
+          : selection === 'existing' ? selectedSpot ? `선택한 스팟 · ${selectedSpot.name}` : '스팟을 선택해 주세요.'
           : !selection ? '지도에서 다른 스팟이나 새 위치를 선택해 주세요.'
           : locationState === 'loading' ? '현재 위치를 확인하고 있어요.'
           : locationState === 'unavailable' && mode === 'active' ? '현재 위치를 받지 못해 등산 중인 코스를 보여드려요.'
@@ -182,8 +271,9 @@ export function SpotRegistration({ spots, votes, mountainId, mountainCenter, ini
               : '지도를 눌러 위치를 선택해 주세요.'}</span>
         {mode === 'active' && <button type="button" disabled={locationState === 'loading'} onClick={locate}>현재 위치로 이동</button>}
         </div>
-        {!selectedHikeId && <p className="community-register__eligibility" role="status">
-          {mode === 'active' ? '진행 중인 산행 기록을 확인할 수 없어요.' : '최근 24시간 안에 완료한 산행이 없어요.'}
+        {!selectedHikeId && (mode === 'active' || recentCoursesStatus !== 'loading') && <p className="community-register__eligibility" role="status">
+          {mode === 'active' ? '진행 중인 산행 기록을 확인할 수 없어요.'
+            : recentCoursesStatus === 'error' ? '최근 산행 정보를 불러오지 못했어요.' : '최근 24시간 안에 완료한 산행이 없어요.'}
         </p>}
         {selection === 'existing' && eligibilityStatus === 'loading' && <span className="community-register__sr-only" role="status">후기 작성 가능 여부를 확인하고 있어요.</span>}
         {selection === 'existing' && eligibilityStatus === 'ineligible' && <div className="community-register__notice" role="status">

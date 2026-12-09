@@ -17,6 +17,7 @@ import { HikeRecordPage } from './pages/HikeRecordPage/HikeRecordPage'
 import { HikeTodayPage } from './pages/HikeTodayPage/HikeTodayPage'
 import { AuthPage } from './pages/AuthPage/AuthPage'
 import { fetchCurrentUser } from './api/auth'
+import { AppRouteLoading } from './components/common/AppRouteLoading'
 import { updateAuthUser, useAuthSession } from './store/authStore'
 import { clearSavedCourses, syncSavedCoursesFromServer } from './store/courseSelectionStore'
 
@@ -63,16 +64,21 @@ function AuthenticatedApp({ route }: { route: string }) {
     const fromHikeComplete = query.get('from') === 'hikes/complete'
     const returnTo = internalReturnPath(query.get('returnTo'), fromHikeComplete ? 'hikes/complete' : '')
     const entry = query.get('screen')
-    const initialScreen = entry === 'spotDetail' || entry === 'courseReviewList' || entry === 'map' || entry === 'spotPicker' || entry === 'newSpot' ? entry : fromHikeComplete ? 'review' : 'mountainSelect'
-    return <Suspense fallback={<main className="app-route-loading" aria-busy="true">커뮤니티 화면을 불러오는 중이에요</main>}>
+    const initialScreen = entry === 'spotDetail' || entry === 'courseReviewList' || entry === 'map' || entry === 'spotPicker' || entry === 'newSpot' || entry === 'review' ? entry : fromHikeComplete ? 'review' : 'mountainSelect'
+    return <Suspense fallback={<AppRouteLoading label="커뮤니티 화면을 불러오는 중이에요" />}>
       <CommunityPage key={route} initialScreen={initialScreen} initialMountainId={query.get('mountain') ?? (fromHikeComplete ? completedHikes[0]?.mountainId : undefined)}
         initialSpotId={query.get('spot') ?? undefined}
         initialSpotTargetType={query.get('targetType') === 'USER_SPOT' ? 'USER_SPOT'
           : query.get('targetType') === 'FACILITY' ? 'FACILITY' : undefined}
         initialCourseId={query.get('course') ?? undefined}
+        initialHikeRecordId={/^\d+$/.test(query.get('hikeRecord') ?? '') ? query.get('hikeRecord')! : undefined}
+        initialHikeMountainName={query.get('mountainName') ?? undefined}
+        initialHikeCourseName={query.get('courseName') ?? undefined}
         initialReviewKind={query.get('review') === 'mountain' || query.get('review') === 'course' || query.get('review') === 'spot'
           ? query.get('review') as 'mountain' | 'course' | 'spot' : undefined}
         spotRegistrationMode={query.get('mode') === 'active' ? 'active' : 'postHike'}
+        originTab={returnTo.startsWith('hikes/active') || returnTo.startsWith('hikes/today') ? 'home'
+          : returnTo.startsWith('hikes/') ? 'myHikes' : undefined}
         activeHike={query.get('mode') === 'active' && hikeSession && hikeSession.phase !== 'complete' ? {
           hikeRecordId: hikeSession.hikeRecordId, courseId: hikeTargetIds(hikeSession).courseId,
           currentPosition: hikeSession.currentPosition, startedAt: hikeSession.startedAt,
@@ -83,7 +89,7 @@ function AuthenticatedApp({ route }: { route: string }) {
   }
 
   if (path === 'cart' || path.startsWith('cart/')) {
-    return <Suspense fallback={<main className="app-route-loading" aria-busy="true">화면을 불러오는 중이에요</main>}>
+    return <Suspense fallback={<AppRouteLoading label="화면을 불러오는 중이에요" />}>
       <CartPage
         route={`#${route}`}
         plannedHikes={plannedHikes}
@@ -95,7 +101,7 @@ function AuthenticatedApp({ route }: { route: string }) {
 
   if (path === 'myHikes') return <HikeCalendarPage />
   if (path.startsWith('hike/')) {
-    return <Suspense fallback={<main className="app-route-loading" aria-busy="true">등산 화면을 불러오는 중이에요</main>}>
+    return <Suspense fallback={<AppRouteLoading label="등산 화면을 불러오는 중이에요" />}>
       <HikingStatusPage
         key={route}
         route={`#${route}`}
@@ -146,12 +152,12 @@ function App() {
   }
 
   if (FacilityPreviewPage && new URLSearchParams(window.location.search).get('preview') === 'facilities') {
-    return <Suspense fallback={<main className="app-route-loading" aria-busy="true">시설 검토 화면을 불러오는 중이에요</main>}><FacilityPreviewPage /></Suspense>
+    return <Suspense fallback={<AppRouteLoading label="시설 검토 화면을 불러오는 중이에요" />}><FacilityPreviewPage /></Suspense>
   }
 
   const path = routePath(route)
   if (session && verifiedAccessToken !== session.accessToken) {
-    return <main className="app-route-loading" aria-busy="true">로그인 정보를 확인하는 중이에요</main>
+    return <AppRouteLoading label="로그인 정보를 확인하는 중이에요" />
   }
   if (!session) return <AuthPage key={path} mode={path === 'signup' ? 'signup' : 'login'} />
   if (path === 'login' || path === 'signup') return <HomePage />

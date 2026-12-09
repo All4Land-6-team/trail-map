@@ -62,6 +62,8 @@ export function HikeCompletePage() {
 
     {pickingReview && <ReviewKindPicker onClose={() => setPickingReview(false)}
       reviewed={{ mountain: recordReviews?.data?.mountainReviewed ?? false, course: recordReviews?.data?.courseReviewed ?? false }}
-      onSelect={kind => { setPickingReview(false); openReviewWriting(kind, result.mountainId, hikePaths.complete); }} />}
+      onSelect={kind => { setPickingReview(false); openReviewWriting(kind, result.mountainId, hikePaths.complete,
+        { recordId: session.hikeRecordId, courseId: hikeTargetIds(session).courseId,
+          mountainName: result.mountainName, courseName: result.courseName }); }} />}
   </div>;
 }

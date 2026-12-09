@@ -1,6 +1,7 @@
 import { findCourse } from "../../api/hikeMock";
 import { useMemo, useState } from "react";
 import { Button } from "../../components/common/Button";
+import { AppRouteLoading } from "../../components/common/AppRouteLoading";
 import { NearbyAlert, Toast } from "../../components/feedback";
 import { hikeTargetIds, setHikeAlerts, useHikeSession } from "../../store/hikeSessionStore";
 import { useRestoreActiveHike } from "../../store/hikeSessionRestore";
@@ -49,7 +50,7 @@ export function HikeDescentPage() {
   const [overlay, setOverlay] = useState<"share" | "end" | null>(null);
   const routeCenter = controls.route[Math.floor(controls.route.length / 2)];
   const sun = useSunTimes(session?.currentPosition ?? routeCenter);
-  if (!session && restoring) return <main className="hike-page__empty-state"><p>진행 중인 등산을 불러오는 중이에요.</p></main>;
+  if (!session && restoring) return <AppRouteLoading label="진행 중인 등산을 불러오는 중이에요" />;
   if (!session || !hike || session.phase === "complete") return <main className="hike-page__empty-state">
     <p>진행 중인 등산이 없어요.</p><Button label="오늘의 등산 보기" onClick={() => navigate(hikePaths.today)} /></main>;
 

@@ -373,7 +373,7 @@ test('새 스팟 등록 지도는 선택한 코스를 기존 스팟 선택 지�
   assert.match(page, /spotRegistrationCourses = useMemo[\s\S]*eligibleCourses\.flatMap/);
   assert.match(registration, /mode === 'postHike'[\s\S]*최근에 다녀온 코스/);
   assert.match(registration, /mode === 'active' \? '진행 중인 코스에서' : '선택한 코스에서'/);
-  assert.match(registration, /highlightedRoute=\{routeCoordinates\}/);
+  assert.match(registration, /highlightedRoute=\{displayedMap\?\.route\}/);
   assert.doesNotMatch(registration, /highlightedRoutes=/);
   assert.doesNotMatch(registration, /requestAnimationFrame\(locate\)/);
 });
@@ -534,10 +534,12 @@ test('커뮤니티 상세는 대상별 필요한 데이터를 중복 호출 없�
 test('완료 산행 목록은 산행 후 통합 스팟 작성 화면에서 조회한다', () => {
   const source = readFileSync(new URL('../src/pages/CommunityPage/CommunityPage.tsx', import.meta.url), 'utf8');
   const registration = readFileSync(new URL('../src/pages/CommunityPage/components/SpotRegistration.tsx', import.meta.url), 'utf8');
-  assert.match(source, /if \(\(screen !== 'newSpot' && screen !== 'spotPicker'\) \|\| spotRegistrationMode === 'active' \|\| !mountainId \|\| courses\.length === 0\) return[\s\S]*communityApi\.eligibleHikes/);
-  assert.match(registration, /mode === 'postHike' && recentCourses\.length > 0[\s\S]*name="spot-course"/);
+  assert.match(source, /communityApi\.courses\(mountainId, controller\.signal\)[\s\S]*communityApi\.eligibleHikes\(mountainId, controller\.signal\)/);
+  assert.match(source, /setSpotHikesLookup\(\{ mountainId, status: 'loaded' \}\)/);
+  assert.match(registration, /mode === 'postHike' && !fixedHikeId && recentCourses\.length > 0[\s\S]*name="spot-course"/);
+  assert.match(registration, /recentCoursesStatus === 'loading'[\s\S]*community-course-option--skeleton/);
+  assert.match(registration, /recentCoursesStatus !== 'loading'[\s\S]*최근 24시간 안에 완료한 산행이 없어요/);
   assert.match(source, /communityApi\.courseSpots\(registrationCourse\.id, controller\.signal\)/);
-  assert.doesNotMatch(source, /Promise\.all\(\[[\s\S]{0,500}communityApi\.eligibleHikes/);
 });
 
 test('현재 코스와 새 코스는 courseId별로 겹치지 않는 고정 색상을 생성한다', () => {

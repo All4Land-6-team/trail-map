@@ -17,6 +17,13 @@ body {
   background: #e8eeea;
 }
 
+.app-route-loading { display:grid; width:min(100%,390px); height:100dvh; margin:0 auto; place-items:center; background:#f3f7f0; }
+.app-route-loading__content { display:flex; flex-direction:column; align-items:center; gap:14px; color:#617b6c; font:600 13px/20px "Noto Sans KR",sans-serif; animation:app-route-loading-appear .18s ease .18s both; }
+.app-route-loading__spinner { width:34px; height:34px; border:3px solid #dce9dc; border-top-color:#19765b; border-radius:50%; animation:app-route-loading-spin .8s linear infinite; }
+@keyframes app-route-loading-appear { from { opacity:0; } to { opacity:1; } }
+@keyframes app-route-loading-spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .app-route-loading__content { animation:none; } .app-route-loading__spinner { animation:none; } }
+
 .base-map-shell {
   position: relative;
 }

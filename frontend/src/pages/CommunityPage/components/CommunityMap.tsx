@@ -53,6 +53,8 @@ type Props = {
   onMarkerSelect?: (marker: CommunityMapMarker) => void
   onMapSelect?: (coordinate: Coordinate) => void
   onViewportChange?: (bounds: CommunityMapBounds) => void
+  onMapLoaded?: () => void
+  overlayVisible?: boolean
   courseSpotsOnly?: boolean
   onCourseSpotsOnlyChange?: (value: boolean) => void
   children?: ReactNode
@@ -116,7 +118,7 @@ function visibleMapArea(map: MapLibreMap) {
 }
 
 export function CommunityMap({ markers = [], overviewMarker, mountainId, center = DEFAULT_CENTER, focusTarget, zoom = 14, showRoute = true, showMountainFlag = false, showMountainLabel = true,
-  highlightedRoute, fitHighlightedRoute = false, fitCourseRoutes3D = false, cameraLayoutReady = true, cameraKey, highlightedRouteColor, highlightedRoutes, onMarkerSelect, onMapSelect, onViewportChange, courseSpotsOnly, onCourseSpotsOnlyChange, children, className, ariaLabel = '커뮤니티 예시 지도' }: Props) {
+  highlightedRoute, fitHighlightedRoute = false, fitCourseRoutes3D = false, cameraLayoutReady = true, cameraKey, highlightedRouteColor, highlightedRoutes, onMarkerSelect, onMapSelect, onViewportChange, onMapLoaded, overlayVisible = true, courseSpotsOnly, onCourseSpotsOnlyChange, children, className, ariaLabel = '커뮤니티 예시 지도' }: Props) {
   const [map, setMap] = useState<MapLibreMap | null>(null)
   const [projected, setProjected] = useState<ProjectedMarker[]>([])
   const [markerMode, setMarkerMode] = useState(() => communityMarkerMode(zoom))
@@ -131,6 +133,8 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
   const markerEnterTimers = useRef<Map<string, number>>(new Map())
   const markerExitTimers = useRef<Map<string, number>>(new Map())
   const [markerElements] = useState(() => new Map<string, HTMLDivElement>())
+  const retainedPlacements = useRef(new Map<string, MarkerPlacement>())
+  const [, refreshMarkers] = useState(0)
   const isMainMap = className?.includes('community-page__map--main') ?? false
   const isMountainSelection = className?.includes('community-page__map--select') ?? false
   const courseDetailDimension = className?.includes('community-page__map--detail-course') ? dimension : null
@@ -179,6 +183,18 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
         opacity: selectedRouteOnly || !hasSelectedRoute || route.selected ? 1 : 0.3, outlineColor: '#ffffff',
         outlineWidth: selectedRouteOnly || route.selected ? 8 : 5, width: selectedRouteOnly || route.selected ? 5 : 3 }))
   }, [showRoute, highlightedRoute, highlightedRouteColor, highlightedRoutes])
+  useEffect(() => {
+    if (!map || !isMountainSelection || !map.isStyleLoaded()) return
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : overlayVisible ? 110 : 80
+    routes.forEach(route => {
+      const sourceId = `course-route-${route.id}`
+      for (const layerId of [sourceId, `${sourceId}-outline`]) {
+        if (!map.getLayer(layerId)) continue
+        map.setPaintProperty(layerId, 'line-opacity-transition', { duration })
+        map.setPaintProperty(layerId, 'line-opacity', overlayVisible ? route.opacity ?? 0.95 : 0)
+      }
+    })
+  }, [map, isMountainSelection, overlayVisible, routes])
 
   useEffect(() => {
     if (!map) return
@@ -211,11 +227,12 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
 
   useEffect(() => {
     if (!map) return
-    const onLoad = () => setMapUnavailable(false)
-    const timer = window.setTimeout(() => { if (!map.isStyleLoaded()) setMapUnavailable(true) }, 8000)
+    const onLoad = () => { setMapUnavailable(false); onMapLoaded?.() }
+    if (map.loaded()) onLoad()
+    const timer = window.setTimeout(() => { if (!map.isStyleLoaded()) { setMapUnavailable(true); onMapLoaded?.() } }, 8000)
     map.on('load', onLoad)
     return () => { window.clearTimeout(timer); map.off('load', onLoad) }
-  }, [map])
+  }, [map, onMapLoaded])
 
   useEffect(() => {
     if (!map || !className?.includes('community-page__map')) return
@@ -246,9 +263,9 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
     const longitudes = coordinates.map(([longitude]) => longitude)
     const latitudes = coordinates.map(([, latitude]) => latitude)
     map.fitBounds([[Math.min(...longitudes), Math.min(...latitudes)], [Math.max(...longitudes), Math.max(...latitudes)]], {
-      padding: 24,
+      padding: { top: 44, right: 38, bottom: 52, left: 38 },
       maxZoom: 16,
-      duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350,
+      duration: 0,
     })
   }, [map, fitHighlightedRoute, highlightedRoute, highlightedRoutes])
 
@@ -452,6 +469,12 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
     const naturalPoint = map?.project(coordinate)
     return { key, group, coordinate, offset: group.length > 1 && naturalPoint ? [x - naturalPoint.x, y - naturalPoint.y] : [0, 0], element: markerElements.get(key)! }
   })
+  const activeMarkerKeys = new Set(markerPlacements.map(placement => placement.key))
+  markerPlacements.forEach(placement => retainedPlacements.current.set(placement.key, placement))
+  const portalPlacements = [...markerPlacements, ...[...mapLibreMarkers.current.keys()]
+    .filter(key => !activeMarkerKeys.has(key))
+    .map(key => retainedPlacements.current.get(key))
+    .filter((placement): placement is MarkerPlacement => Boolean(placement))]
 
   const visibleClusterChoice = clusterChoice && (() => {
     const selectedIds = new Set(clusterChoice.markers.map(markerIdentity))
@@ -513,6 +536,8 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
         marker.remove()
         mapLibreMarkers.current.delete(key)
         markerElements.delete(key)
+        retainedPlacements.current.delete(key)
+        refreshMarkers(current => current + 1)
         return
       }
       element.classList.remove('community-map__marker--appearing')
@@ -522,7 +547,9 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
         marker.remove()
         mapLibreMarkers.current.delete(key)
         markerElements.delete(key)
+        retainedPlacements.current.delete(key)
         markerExitTimers.current.delete(key)
+        refreshMarkers(current => current + 1)
       }, 120)
       markerExitTimers.current.set(key, exitTimer)
     })
@@ -566,7 +593,8 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
       align: rightSpace >= 183 || rightSpace >= leftSpace ? 'right' : 'left' })
   }
 
-  return <div className={['community-map', className].filter(Boolean).join(' ')} data-marker-mode={isMainMap ? markerMode : undefined}>
+  return <div className={['community-map', className].filter(Boolean).join(' ')} data-marker-mode={isMainMap ? markerMode : undefined}
+    data-overlay-visible={isMountainSelection ? overlayVisible : undefined}>
     <BaseMap key={mapRetry} className="community-map__base" ariaLabel={ariaLabel} center={center} zoom={zoom}
       routes={routes} enableRouteHover={Boolean(highlightedRoutes?.length)} showNavigationControl={false} onMapReady={onReady}
       alwaysShowCompass={supportsDimensionToggle}
@@ -588,7 +616,7 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
         icon={<span className="community-map__spots-icon" aria-hidden="true" />}
         onClick={() => onCourseSpotsOnlyChange?.(!courseSpotsOnly)} />}
     </div>}
-    {markerPlacements.map(({ key: groupKey, group, element }) => {
+    {portalPlacements.map(({ key: groupKey, group, element }) => {
       const choiceOpen = visibleClusterChoice?.key === groupKey
       return createPortal(<div onClick={event => event.stopPropagation()}
         className={`community-map__pin ${group.length > 1 ? 'community-map__pin--cluster' : `community-map__pin--${group[0].marker.kind}`}${choiceOpen ? ' community-map__pin--cluster-choice' : ''}${group.length === 1 && group[0].marker.selected ? ' community-map__pin--selected' : ''}`}>
