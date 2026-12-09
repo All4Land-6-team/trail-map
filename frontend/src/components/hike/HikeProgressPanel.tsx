@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Button } from "../common/Button";
 import { SheetHandle } from "./SheetHandle";
 import { useDraggableSheet } from "./useDraggableSheet";
@@ -15,6 +16,8 @@ export type HikeProgressPanelProps = {
   /** 등산 중에만 하산 시작 버튼을 보여 준다 */
   onStartDescent?: () => void;
   onEnd: () => void;
+  /** 진행률 위 첫 줄(근처 시설). 시트를 접어도 보인다. */
+  nearby?: ReactNode;
 };
 
 /**
@@ -22,7 +25,7 @@ export type HikeProgressPanelProps = {
  * 손잡이로 접으면 진행률 바만 남는다. 시트 위 요소는 부모의 `--hike-sheet-inset`으로 시트를 따라간다.
  */
 export function HikeProgressPanel({ stage, traveledKm, remainingKm, progressPercent, courseNotice, busy = false,
-  onStartDescent, onEnd }: HikeProgressPanelProps) {
+  onStartDescent, onEnd, nearby }: HikeProgressPanelProps) {
   const { sheetRef, bodyRef, collapsed, sheetClassName, sheetStyle, handleProps } = useDraggableSheet();
   const total = traveledKm + remainingKm;
   const percent = Math.max(0, Math.min(100, progressPercent ?? (total > 0 ? Math.round((traveledKm / total) * 100) : 0)));
@@ -31,6 +34,7 @@ export function HikeProgressPanel({ stage, traveledKm, remainingKm, progressPerc
   return <section ref={sheetRef} style={sheetStyle} aria-label={descent ? "하산 진행 상황" : "등산 진행 상황"}
     className={["hike-progress-panel", sheetClassName].filter(Boolean).join(" ")}>
     <SheetHandle {...handleProps} />
+    {nearby}
     <p className="hike-progress-panel__percent"><span>진행률</span><strong>{percent}%</strong></p>
     <div className="hike-progress-panel__track" role="progressbar" aria-label={descent ? "하산 진행률" : "등산 진행률"}
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>

@@ -74,7 +74,7 @@ test('커뮤니티 필터는 전체·산·코스·스팟 순서와 목적에 맞
   assert.match(source, /resetZoom: true, resetOrientation: true/);
   assert.match(mapSource, /visibleCenter \+ \(focusTarget\.verticalOffset \?\? 0\)/);
   assert.match(mapSource, /bearing: focusTarget\.resetOrientation \? 0 : undefined/);
-  assert.match(mapSource, /pitch: focusTarget\.resetOrientation \? dimension === '3D' \? MAIN_MAP_3D_PITCH : 0 : undefined/);
+  assert.match(mapSource, /pitch: focusTarget\.resetOrientation \|\| className\.includes\('community-page__map--detail-mountain'\)\s+\? dimension === '3D' \? MAIN_MAP_3D_PITCH : 0 : undefined/);
   assert.doesNotMatch(source, /courseMapCenter/);
   assert.match(source, /setSpotFocusCenter\(nearestCoordinate\(visibleListedSpots\.map/);
   assert.match(source, /setMapFocusCategory\(category\)/);

@@ -47,7 +47,8 @@ export function HikeRecordPage() {
   // 기록 탭(REC-04)에서 열었으면 뒤로 가기는 그때 보던 기간의 기록 탭으로 돌아간다.
   const [fromRecords] = useState(() => {
     const params = readHashParams();
-    return params.get("from") === "records" ? { period: params.get("period") ?? "year" } : undefined;
+    return params.get("from") === "records"
+      ? { period: params.get("period") ?? "year", offset: Math.min(0, Number(params.get("offset")) || 0) } : undefined;
   });
   const schedule = useHikeSchedules().find(item => item.date === date);
   const record = useScheduleRecord(schedule);
@@ -67,7 +68,7 @@ export function HikeRecordPage() {
   // 이 기록으로 작성한 후기. 산·코스 후기를 이미 썼으면 후기 유형 선택에서 막는다.
   const recordReviews = useRecordReviews(hikeRecordId);
   const [pickingReview, setPickingReview] = useState(false);
-  const backToCalendar = () => navigate(fromRecords ? hikePaths.records(fromRecords.period) : hikePaths.calendar(date || undefined));
+  const backToCalendar = () => navigate(fromRecords ? hikePaths.records(fromRecords.period, fromRecords.offset) : hikePaths.calendar(date || undefined));
 
   if (!schedule || record?.status !== "COMPLETED") return <div className="hike-page hike-record-page">
     <TopBar title="등산 기록" showAction={false} onBack={backToCalendar} />
