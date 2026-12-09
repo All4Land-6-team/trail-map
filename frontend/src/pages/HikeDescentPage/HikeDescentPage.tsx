@@ -2,12 +2,12 @@ import { findCourse } from "../../api/hikeMock";
 import { useMemo, useState } from "react";
 import { Button } from "../../components/common/Button";
 import { AppRouteLoading } from "../../components/common/AppRouteLoading";
-import { NearbyAlert, Toast } from "../../components/feedback";
+import { Toast } from "../../components/feedback";
 import { hikeTargetIds, setHikeAlerts, useHikeSession } from "../../store/hikeSessionStore";
 import { useRestoreActiveHike } from "../../store/hikeSessionRestore";
 import { useFinishPastHikeDay } from "../../store/hikeDayEnd";
 import { activeHikeFor } from "../../utils/activeHike";
-import { HikeEndConfirm, HikeProgressPanel, HikeRouteMap, HikeShareSheet, HikeSunsetNotice, SpotFilterChips, SunArc, type SpotFilter } from "../../components/hike";
+import { HikeEndConfirm, HikeNearbyRow, HikeProgressPanel, HikeRouteMap, HikeShareSheet, HikeSunsetNotice, SpotFilterChips, SunArc, type SpotFilter } from "../../components/hike";
 import { BottomNavigation, TopBar } from "../../components/layout";
 import { MapAction, MapRecenterCompassAction } from "../../components/map";
 import { navigate, readHashParams } from "../../hooks/useHashRoute";
@@ -68,17 +68,17 @@ export function HikeDescentPage() {
           <SpotFilterChips value={filter} onChange={setFilter} />
           {/* 일몰 알림은 지도 한가운데를 가리지 않게 필터 바로 아래에 둔다 */}
           <HikeSunsetNotice sun={sun} />
-          {/* 코스 시설 접근 알림: 휴대폰 안에서 거리만 계산해 통신이 끊겨도 동작한다 */}
-          {nearby && <NearbyAlert className="hike-map-page__nearby" title={nearby.title} detail={nearby.detail} onClose={nearby.dismiss}
-            onOpen={() => openNearby(nearby.id)} />}
         </div>
         <div className="hike-map-page__tools">
           <MapAction iconName="3D" dimensionMode={dimension} onDimensionModeChange={setDimension}
             aria-label={dimension === "3D" ? "2D 지도로 전환" : "3D 지도로 전환"} />
-          <MapRecenterCompassAction key={focusSpot?.request ?? 0} recenterLabel="현재 위치로 이동" onRecenter={() => setRecenterKey(key => key + 1)} />
           <MapAction iconName={alertsOn ? "Bell" : "BellOff"} aria-pressed={alertsOn}
             aria-label={alertsOn ? "일몰 알림 끄기" : "일몰 알림 켜기"} onClick={() => setHikeAlerts(!alertsOn)} />
           <MapAction variant="brand" aria-label="공유" onClick={() => setOverlay("share")} />
+        </div>
+        {/* 내 위치: 다른 지도 화면처럼 진행 시트 바로 위 오른쪽. 시트를 끌면 같이 움직인다 (--hike-sheet-inset) */}
+        <div className="hike-map-page__locate">
+          <MapRecenterCompassAction key={focusSpot?.request ?? 0} recenterLabel="현재 위치로 이동" onRecenter={() => setRecenterKey(key => key + 1)} />
         </div>
         <div className="hike-active-page__sun">
           <SunArc sun={sun} variant="compact" />
@@ -86,7 +86,8 @@ export function HikeDescentPage() {
       </div>
       <HikeProgressPanel stage="descent" traveledKm={controls.traveledKm ?? hike.traveledKm} remainingKm={controls.remainingKm}
         progressPercent={controls.progressPercent} courseNotice={controls.courseNotice} busy={controls.busy}
-        onEnd={() => setOverlay("end")} />
+        onEnd={() => setOverlay("end")}
+        nearby={nearby && <HikeNearbyRow facility={nearby} onOpen={() => openNearby(nearby.id)} />} />
     </main>
     <BottomNavigation className="hike-page__nav" active="myHikes" onNavigate={navigateTab} />
     {controls.message && <Toast className="hike-page__toast" message={controls.message} />}

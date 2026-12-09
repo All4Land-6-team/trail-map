@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { fetchCompletedHikeRecords } from "../../api/hikeRecordApi";
 import { toDateKey } from "../../api/hikeMock";
 import { Button } from "../../components/common/Button";
 import { Calendar } from "../../components/hike";
@@ -31,6 +32,22 @@ function initialDate() {
 
 type MyHikesView = "calendar" | "records";
 
+/** 캘린더 칸 색칠에 쓰는 날짜별 걸은 거리(km). 하루에 두 번 걸었으면 합친다. 못 받으면 빈 값(완료한 날은 가장 연한 색). */
+function useCompletedDistances(refreshKey: unknown) {
+  const [distances, setDistances] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let cancelled = false;
+    fetchCompletedHikeRecords().then(records => {
+      if (cancelled) return;
+      const next: Record<string, number> = {};
+      for (const record of records) next[record.scheduleDate] = (next[record.scheduleDate] ?? 0) + (record.traveledDistanceMeters ?? 0) / 1000;
+      setDistances(next);
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [refreshKey]);
+  return distances;
+}
+
 /** HIKE-01 내 등산 캘린더 (`#hikes/calendar`). 「기록」 탭(`?view=records`)은 REC-04 기간별 등산 기록. 지난 날짜를 고르면 REC-01 완료한 등산 · REC-02 진행중 등산 카드를 보여 준다. */
 export function HikeCalendarPage() {
   const schedules = useHikeSchedules();
@@ -42,6 +59,7 @@ export function HikeCalendarPage() {
   const schedule = schedules.find(item => item.date === selectedKey);
   const record = useScheduleRecord(schedule);
   const dateStatus = useScheduleDateStatus(schedules);
+  const distances = useCompletedDistances(dateStatus.completed.length);
   const session = useHikeSession();
   const [view, setView] = useState<MyHikesView>(() => readHashParams().get("view") === "records" ? "records" : "calendar");
   // 일정 날 24시가 지난 진행 중 등산은 완료로 바꿔 보여 준다.
@@ -63,7 +81,7 @@ export function HikeCalendarPage() {
       </p>}
       <Calendar className="hike-calendar-page__calendar" month={month} selectedDate={selected}
         scheduledDates={schedules.map(item => item.date)} completedDates={dateStatus.completed}
-        inProgressDates={dateStatus.inProgress} onMonthChange={setMonth} onDateSelect={setSelected} />
+        inProgressDates={dateStatus.inProgress} distanceByDate={distances} onMonthChange={setMonth} onDateSelect={setSelected} />
       <section className="hike-calendar-page__day" aria-live="polite">
         <h2 className="hike-calendar-page__date">{formatDateTitle(selected)}</h2>
         {schedule && record?.status === "COMPLETED" ? <>

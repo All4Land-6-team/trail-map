@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CommunityReview, ReviewKind } from '../../types/community'
 import { EmptyReviewCard, MoreReviewsCard, ReviewCard } from './ReviewCarouselCards'
+import { useWheelHorizontalScroll } from '../../hooks/useWheelHorizontalScroll'
 import './review-carousel.css'
 
 type ReviewCarouselProps = {
@@ -30,6 +31,7 @@ export function ReviewCarousel({ type, reviews, onReviewClick, onViewAll, limit 
   const showSkeleton = loading && visibleReviews.length === 0
   const trackRef = useRef<HTMLDivElement>(null)
   const [activeIndex, setActiveIndex] = useState(0)
+  useWheelHorizontalScroll(trackRef)
   const trackItemCount = visibleReviews.length + 1
   const paginationCount = Math.max(1, visibleReviews.length)
 

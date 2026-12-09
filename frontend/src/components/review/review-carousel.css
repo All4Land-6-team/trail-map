@@ -26,6 +26,8 @@
 .community-review-card--empty { cursor: default; }
 .community-review-card__empty-text { color: #617b6c; font-size: 13px; line-height: 20px; font-weight: 400; white-space: nowrap; }
 .community-review-more-card { flex: 0 0 96px; min-height: 106px; display: grid; place-items: center; align-content: center; padding: 8px; border: 1px solid #e0e8e2; border-radius: 16px; color: #849d89; background: #f4f7f4; font-size: 13px; line-height: 20px; font-weight: 400; text-align: center; cursor: pointer; }
+/* 맨 끝 더보기 카드도 멈출 자리로 둔다. 없으면 끝까지 밀어도 mandatory 스냅이 마지막 후기 카드로 되돌린다. */
+.community-review-more-card { scroll-snap-align: end; }
 .community-review-carousel__pagination { display: flex; justify-content: center; gap: 8px; margin: 6px 0 -4px; }
 .community-review-carousel__pagination button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px; background: #cbd9cf; cursor: pointer; transition: width 220ms cubic-bezier(.22,1,.36,1), background-color 180ms ease; }
 .community-review-carousel__pagination button.is-active { width: 22px; background: #175f4a; }

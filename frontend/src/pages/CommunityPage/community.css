@@ -211,7 +211,11 @@
 .community-gallery-page h2 { margin:0; color:var(--af-ink); font-size:19px; line-height:28px; }
 .community-gallery-album .community-gallery-page__intro { margin-bottom:16px; }
 .community-review-list-page .community-quote-list { margin-top:14px; }
-.community-review-list-page { min-height:0; max-height:none; overflow-y:auto; padding-bottom:calc(24px + var(--community-nav-height)); }
+/* 후기 목록: 상단 바와 "○○ 후기" 제목은 고정하고 후기 목록만 스크롤한다. 스크롤 막대는 숨긴다. */
+.community-review-list-page { display:flex; flex-direction:column; min-height:0; max-height:none; overflow:hidden; padding-bottom:0; }
+.community-review-list-page > h2 { flex:none; }
+.community-review-list-page > .community-quote-list { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; padding-bottom:calc(24px + var(--community-nav-height)); }
+.community-review-list-page > .community-quote-list::-webkit-scrollbar { display:none; }
 .community-review-list-page .community-quote { box-sizing:border-box; min-height:138px; padding:14px; border:1px solid var(--af-line); background:#fff; font-size:13px; line-height:20px; }
 .community-review-list-page .community-quote__row { min-height:108px; }
 .community-gallery-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
@@ -247,7 +251,7 @@
 .community-gallery-review__text p { margin:8px 0 0; white-space:pre-wrap; }
 .community-quote-list { display:flex; flex-direction:column; gap:6px; }
 .community-quote { position:relative; padding:12px 13px; border-radius:12px; background:#f3f7f1; font-size:11px; line-height:16px; }
-.community-quote__row { display:flex; align-items:center; gap:10px; }
+.community-quote__row { display:flex; align-items:flex-start; gap:10px; }
 .community-quote__text { position:relative; flex:1; min-width:0; }
 .community-quote__record-row { display:flex; min-width:0; height:24px; align-items:center; justify-content:space-between; gap:6px; color:#617b6c; }
 .community-quote__weather,.community-quote__rating { display:flex; width:72px; flex:none; align-items:center; justify-content:flex-start; }

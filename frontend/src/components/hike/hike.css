@@ -16,6 +16,18 @@
 .af-calendar__day--selected .af-calendar__dot--inProgress { border-color: #fff; background: transparent; }
 .af-calendar__legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; padding: 0 4px; list-style: none; color: #617b6c; font: 400 10px/15px "Noto Sans KR", sans-serif; letter-spacing: -.02em; }
 .af-calendar__legend li { display: inline-flex; align-items: center; gap: 4px; }
+/* 칸 색칠 모드(내 등산 캘린더): 완료한 날은 걸은 거리만큼 진한 초록, 예정된 날은 회색. 선택한 날은 테두리로 표시해 색을 가리지 않는다. */
+.af-calendar--heat .af-calendar__day { border-radius: 12px; }
+.af-calendar--heat .af-calendar__day--selected { color: var(--af-ink); background: transparent; outline: 2px solid var(--af-ink); outline-offset: 2px; }
+.af-calendar--heat .af-calendar__day--planned { color: var(--af-ink); background: #e3e8e4; }
+.af-calendar--heat .af-calendar__day--lv1 { color: var(--af-ink); background: #c6e3cf; }
+.af-calendar--heat .af-calendar__day--lv2 { color: var(--af-ink); background: #84c39d; }
+.af-calendar--heat .af-calendar__day--lv3 { color: #fff; background: #3f9a72; }
+.af-calendar--heat .af-calendar__day--lv4 { color: #fff; background: #175a47; }
+/* 오늘: 숫자를 굵게 하고 아래에 짧은 밑줄. 칸 색·선택 테두리와 겹치지 않는다. */
+.af-calendar--heat .af-calendar__day--today { position: relative; font-weight: 800; }
+.af-calendar--heat .af-calendar__day--today::after { content: ""; position: absolute; bottom: 5px; left: 50%; width: 12px; height: 2px; border-radius: 1px; background: currentColor; transform: translateX(-50%); }
+.af-calendar--heat .af-calendar__day--selected .af-calendar__dot--inProgress { border-color: #7fb08f; background: #fff; }
 .af-progress-summary { display: flex; flex-direction: column; gap: 8px; width: 100%; min-height: 128px; padding: 10px 12px; box-sizing: border-box; background: #fff; color: var(--af-ink); font-family: "Noto Sans KR", sans-serif; }
 .af-progress-summary h2 { margin: 0; font: 700 16px/24px "Noto Sans KR", sans-serif; letter-spacing: -.02em; }
 .af-progress-summary__distances { display: flex; justify-content: space-between; gap: 8px; min-height: 20px; font: 400 12px/18px "Noto Sans KR", sans-serif; letter-spacing: -.02em; }

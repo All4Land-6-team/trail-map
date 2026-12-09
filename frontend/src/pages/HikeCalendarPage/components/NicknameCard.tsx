@@ -6,7 +6,7 @@ import {
   updateUserNickname,
 } from "../../../api/profile";
 import { Button } from "../../../components/common/Button";
-import { Field } from "../../../components/common/Field";
+import { Icon } from "../../../components/common/Icon";
 import { logout } from "../../../api/auth";
 import { useAuthSession } from "../../../store/authStore";
 
@@ -18,6 +18,7 @@ export function NicknameCard() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -44,28 +45,48 @@ export function NicknameCard() {
     }
   };
 
+  const startEditing = () => { setMenuOpen(false); setDraft(nickname === DEFAULT_NICKNAME ? "" : nickname); };
+  // 아바타: 닉네임 첫 글자 (불러오는 중이면 비워 둔다)
+  const initial = loading ? "" : Array.from(nickname.trim())[0] ?? "";
+
   if (draft === null) return <section className="hike-nickname-card" aria-label="닉네임">
+    <span className="hike-nickname-card__avatar" aria-hidden="true">{initial}</span>
     <div className="hike-nickname-card__copy">
-      <span className="hike-nickname-card__label">닉네임</span>
-      <strong className="hike-nickname-card__name">{loading ? "불러오는 중..." : nickname}</strong>
+      <div className="hike-nickname-card__name-row">
+        <strong className="hike-nickname-card__name">{loading ? "불러오는 중..." : nickname}</strong>
+        <button type="button" className="hike-nickname-card__edit" aria-label="이름 바꾸기" disabled={loading} onClick={startEditing}>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 20h4L19 9l-4-4L4 16v4z" />
+          </svg>
+        </button>
+      </div>
       {session?.user.email && <span className="hike-nickname-card__email">{session.user.email}</span>}
       {error && <span className="hike-nickname-card__error" role="alert">{error}</span>}
     </div>
-    <div className="hike-nickname-card__account-actions">
-      <Button variant="secondary" size="compact" label="이름 바꾸기" disabled={loading}
-        onClick={() => setDraft(nickname === DEFAULT_NICKNAME ? "" : nickname)} />
-      <button type="button" className="hike-nickname-card__logout" onClick={() => void logout()}>로그아웃</button>
+    {/* 로그아웃은 실수로 누르지 않게 ⋯ 메뉴 안에 둔다. */}
+    <div className="hike-nickname-card__menu" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}
+      onKeyDown={(event) => { if (event.key === "Escape") setMenuOpen(false); }}>
+      <button type="button" className="hike-nickname-card__more" aria-label="계정 메뉴" aria-haspopup="menu" aria-expanded={menuOpen}
+        onClick={() => setMenuOpen(open => !open)}>
+        <Icon name="More" size={18} color="currentColor" />
+      </button>
+      {menuOpen && <div className="hike-nickname-card__popover" role="menu">
+        <button type="button" role="menuitem" disabled={loading} onClick={startEditing}>이름 바꾸기</button>
+        <button type="button" role="menuitem" className="hike-nickname-card__logout" onClick={() => void logout()}>로그아웃</button>
+      </div>}
     </div>
   </section>;
 
   return <form className="hike-nickname-card hike-nickname-card--editing" aria-label="닉네임 수정" onSubmit={submit}
     onKeyDown={(event) => { if (event.key === "Escape") setDraft(null); }}>
-    <Field label="닉네임" showIcon={false} placeholder={DEFAULT_NICKNAME} autoFocus
-      maxLength={NICKNAME_MAX_LENGTH} value={draft} onChange={(event) => setDraft(event.target.value)} />
-    <div className="hike-nickname-card__actions">
+    <label className="hike-nickname-card__label" htmlFor="hike-nickname-input">닉네임</label>
+    <div className="hike-nickname-card__edit-row">
+      <input id="hike-nickname-input" className="hike-nickname-card__input" placeholder={DEFAULT_NICKNAME} autoFocus
+        maxLength={NICKNAME_MAX_LENGTH} value={draft} onChange={(event) => setDraft(event.target.value)} />
       <Button variant="secondary" size="compact" label="취소" disabled={saving} onClick={() => setDraft(null)} />
       <Button type="submit" size="compact" label={saving ? "저장 중" : "저장"} disabled={saving} />
     </div>
+    <span className="hike-nickname-card__count" aria-live="polite">{Array.from(draft).length} / {NICKNAME_MAX_LENGTH}</span>
     {error && <p className="hike-nickname-card__error" role="alert">{error}</p>}
   </form>;
 }

@@ -734,6 +734,9 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
   }, [reviewKindPickerOpen])
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
+      // 사진 후기는 방향키로 사진을 넘기므로 제목 대신 사진 영역(이름: 사진 후기, 좌우로 밀거나 방향키로 사진 이동)에 포커스를 둔다.
+      const photoReview = screen === 'photoReview' ? rootRef.current?.querySelector<HTMLElement>('.community-gallery-review') : null
+      if (photoReview) { photoReview.focus({ preventScroll: true }); return }
       const heading = rootRef.current?.querySelector<HTMLElement>('.af-top-bar__title')
       heading?.setAttribute('tabindex', '-1')
       heading?.focus({ preventScroll: true })
