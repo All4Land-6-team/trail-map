@@ -323,8 +323,32 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
   const mapSpotCache = useRef(new Map<string, { bounds: CommunityMapBounds; spots: CommunityMapSpotDto[]; fetchedAt: number }>())
   const shownMapSpotKey = useRef('')
   const [reviews, setReviews] = useState<CommunityReview[]>([])
+  const [pendingEnvironment, setPendingEnvironment] = useState<{
+    kind: ReviewKind; reviewId: number; mountainId: string; targetId: string; targetType?: CommunitySpotTargetType
+  } | null>(null)
   const [mountainSummary, setMountainSummary] = useState<CommunityMountainReviewSummaryDto | null>(null)
   const [votes, setVotes] = useState<Record<string, SpotVote>>({})
+  useEffect(() => {
+    if (!pendingEnvironment) return
+    const { kind, reviewId, mountainId: reviewMountainId, targetId, targetType } = pendingEnvironment
+    const controller = new AbortController()
+    const refresh = async () => {
+      try {
+        const results = kind === 'mountain' ? await communityApi.mountainReviews(reviewMountainId, controller.signal, 20)
+          : kind === 'course' ? await communityApi.courseReviews(reviewMountainId, targetId, controller.signal, 20)
+            : await communityApi.spotReviews(reviewMountainId, targetType!, targetId, controller.signal, 20)
+        const environment = results.find(review => review.reviewId === reviewId)?.environment
+        if (controller.signal.aborted || !environment) return
+        setReviews(current => current.map(review => review.id === String(reviewId) ? { ...review, environment } : review))
+        setReviewList(current => ({ ...current, items: current.items.map(review => review.id === String(reviewId)
+          ? { ...review, environment } : review) }))
+        if (environment.weatherStatus !== 'PENDING') setPendingEnvironment(null)
+      } catch { /* The badge shows its fallback after the wait; keep the rest of the detail visible. */ }
+    }
+    const first = window.setTimeout(() => void refresh(), 4_000)
+    const last = window.setTimeout(() => void refresh(), 8_000)
+    return () => { controller.abort(); window.clearTimeout(first); window.clearTimeout(last) }
+  }, [pendingEnvironment])
   const [eligibleCourses, setEligibleCourses] = useState<CompletedHike[]>([])
   const [reviewEligibleCourses, setReviewEligibleCourses] = useState<CompletedHike[]>([])
   const [spotHikesLookup, setSpotHikesLookup] = useState<{ mountainId: string; status: 'loaded' | 'error' } | null>(null)
@@ -1233,10 +1257,8 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
       resetSheet()
       setScreens(['mountainSelect', 'map', detail])
       if (created.environment?.weatherStatus === 'PENDING') {
-        window.setTimeout(() => {
-          if (draft.kind === 'spot') setSpotDetailRetry(value => value + 1)
-          else setPhotoPageRetry(value => value + 1)
-        }, 4_000)
+        setPendingEnvironment({ kind: draft.kind, reviewId: created.reviewId, mountainId,
+          targetId: String(created.targetId), targetType: targetSpot?.targetType ?? createdSpot?.targetType })
       }
       notify(uploaded.length > 0 ? '후기와 사진을 등록했습니다.' : '후기를 등록했습니다.')
       setSubmitting(false)

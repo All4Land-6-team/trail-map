@@ -12,6 +12,9 @@
 @keyframes photo-environment-pending { to { opacity:.45; } }
 @media (prefers-reduced-motion:reduce) { .photo-environment__pending-dot { animation:none; } }
 .photo-environment__weather--sunny { color:#b56a00; }
+.photo-environment__weather--unknown { color:#94a89b; }
+.photo-environment__weather-item--unknown { position:relative; display:inline-flex; align-items:center; }
+.photo-environment__unknown-mark { position:absolute; top:-3px; right:-5px; color:#526b5d; font-size:9px; line-height:11px; font-weight:700; }
 .photo-environment__weather--partly-cloudy { color:#956510; }
 .photo-environment__weather--cloudy, .photo-environment__weather--fog { color:#687780; }
 .photo-environment__weather--rain { color:#2f78b7; }

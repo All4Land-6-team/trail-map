@@ -694,7 +694,11 @@ test('후기 환경정보는 공통 팝오버로 표시하고 카드 클릭과 �
   const pageSource = readFileSync(new URL('../src/pages/CommunityPage/CommunityPage.tsx', import.meta.url), 'utf8');
   const gallerySource = readFileSync(new URL('../src/pages/CommunityPage/components/SpotPhotoGallery.tsx', import.meta.url), 'utf8');
   assert.match(badgeSource, /environment\?\.weatherStatus === 'PENDING'[\s\S]*photo-environment__pending-dot/);
-  assert.match(badgeSource, /if \(!weather && !phase\) return null/);
+  assert.match(badgeSource, /if \(!weather && !unknownWeather && !phase\) return null/);
+  assert.match(badgeSource, /environment && !weatherCode && !pending/);
+  assert.match(badgeSource, /setExpiredPendingAt\(environment\.referenceAt\), 8_000/);
+  assert.match(badgeSource, /name=\{weather\?\.icon \?\? 'WeatherSunny'\}/);
+  assert.match(badgeSource, /photo-environment__unknown-mark/);
   assert.match(badgeSource, /role="img"[\s\S]*aria-label=\{`날씨/);
   assert.doesNotMatch(badgeSource, /!compact && <span aria-hidden="true">\{weatherDescription\}<\/span>/);
   assert.equal((badgeSource.match(/<span>\{phase\.label\}<\/span>/g) ?? []).length, 1);
@@ -710,7 +714,7 @@ test('후기 환경정보는 공통 팝오버로 표시하고 카드 클릭과 �
   assert.match(cssSource, /photo-environment__separator \{ width:1px; height:14px/);
   assert.match(cssSource, /photo-environment__item \.af-icon__glyph, \.photo-environment-popover \.af-icon__glyph \{ mask-size:contain; -webkit-mask-size:contain/);
   assert.match(cssSource, /photo-environment__trigger::before \{[^}]*inset:-10px -6px/);
-  assert.match(badgeSource, /photo-environment__weather--\$\{weatherCode\?\.toLowerCase\(\)\.replace\('_', '-'\)\}/);
+  assert.match(badgeSource, /photo-environment__weather--\$\{unknownWeather \? 'unknown' : weatherCode\?\.toLowerCase\(\)\.replace\('_', '-'\)\}/);
   for (const code of ['sunny', 'partly-cloudy', 'cloudy', 'rain', 'snow', 'fog', 'thunderstorm']) {
     assert.match(cssSource, new RegExp(`photo-environment__weather--${code}`));
   }
@@ -735,7 +739,11 @@ test('후기 환경정보는 공통 팝오버로 표시하고 카드 클릭과 �
   assert.match(pageSource, /community-quote__author-row/);
   assert.match(gallerySource, /community-gallery-review__record[\s\S]*ReviewEnvironmentBadge/);
   assert.match(gallerySource, /community-gallery-review__author-row/);
-  assert.match(pageSource, /weatherStatus === 'PENDING'[\s\S]*setPhotoPageRetry/);
+  assert.match(pageSource, /weatherStatus === 'PENDING'[\s\S]*setPendingEnvironment/);
+  assert.match(pageSource, /setTimeout\(\(\) => void refresh\(\), 4_000\)/);
+  assert.match(pageSource, /setTimeout\(\(\) => void refresh\(\), 8_000\)/);
+  assert.doesNotMatch(pageSource.slice(pageSource.indexOf("if (created.environment?.weatherStatus === 'PENDING')"),
+    pageSource.indexOf("notify(uploaded.length > 0", pageSource.indexOf("if (created.environment?.weatherStatus === 'PENDING')"))), /setPhotoPageRetry|setSpotDetailRetry/);
   assert.equal(existsSync(new URL('../src/assets/icons/weather/time-daytime.svg', import.meta.url)), true);
 });
 

@@ -26,6 +26,14 @@ const timeIcons: Record<PhotoTimePhase, { icon: IconName; label: string }> = {
 export function ReviewEnvironmentBadge({ environment, compact = false }: { environment?: ReviewEnvironment; compact?: boolean }) {
   const weatherCode = environment?.weatherCode
   const weather = weatherCode ? weatherIcons[weatherCode] : null
+  const [expiredPendingAt, setExpiredPendingAt] = useState<string | null>(null)
+  useEffect(() => {
+    if (environment?.weatherStatus !== 'PENDING') return
+    const timer = window.setTimeout(() => setExpiredPendingAt(environment.referenceAt), 8_000)
+    return () => window.clearTimeout(timer)
+  }, [environment?.referenceAt, environment?.weatherStatus])
+  const pending = environment?.weatherStatus === 'PENDING' && expiredPendingAt !== environment.referenceAt
+  const unknownWeather = Boolean(environment && !weatherCode && !pending)
   const phaseCode = environment ? photoTimePhase(environment.referenceAt, [environment.longitude, environment.latitude]) : null
   const phase = phaseCode ? timeIcons[phaseCode] : null
   const temperature = environment?.temperatureC == null ? null : `${Math.round(environment.temperatureC)}℃`
@@ -36,8 +44,8 @@ export function ReviewEnvironmentBadge({ environment, compact = false }: { envir
   const popoverRef = useRef<HTMLDivElement>(null)
   const popoverId = useId()
 
-  const weatherDescription = weather ? `${weather.label}${temperature ? `, ${temperature}` : ''}` : ''
-  const accessibleLabel = [weather && `날씨 ${weather.label}`, phase && `시간대 ${phase.label}`].filter(Boolean).join(', ')
+  const weatherDescription = weather ? `${weather.label}${temperature ? `, ${temperature}` : ''}` : '미확인'
+  const accessibleLabel = [(weather || unknownWeather) && `날씨 ${weatherDescription}`, phase && `시간대 ${phase.label}`].filter(Boolean).join(', ')
   const updatePosition = useCallback(() => {
     const trigger = triggerRef.current?.getBoundingClientRect()
     const popover = popoverRef.current?.getBoundingClientRect()
@@ -77,7 +85,7 @@ export function ReviewEnvironmentBadge({ environment, compact = false }: { envir
 
   const stopPointer = (event: PointerEvent<HTMLButtonElement>) => event.stopPropagation()
   const toggle = (event: MouseEvent<HTMLButtonElement>) => { event.stopPropagation(); setOpen(current => !current) }
-  if (environment?.weatherStatus === 'PENDING') return <span
+  if (pending) return <span
     className={`photo-environment${compact ? ' photo-environment--compact' : ''}`} role="status" aria-label="날씨와 시간대 확인 중">
     <span className="photo-environment__pending" aria-hidden="true">
       <span className="photo-environment__pending-dot" />
@@ -85,17 +93,18 @@ export function ReviewEnvironmentBadge({ environment, compact = false }: { envir
       <span className="photo-environment__pending-dot" />
     </span>
   </span>
-  if (!weather && !phase) return null
+  if (!weather && !unknownWeather && !phase) return null
 
   return <span className={`photo-environment${compact ? ' photo-environment--compact' : ''}`}>
     <button ref={triggerRef} type="button" className="photo-environment__trigger" aria-label={`${accessibleLabel} 상세 보기`}
       aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? popoverId : undefined} onPointerDown={stopPointer} onClick={toggle}>
-    {weather && <span className="photo-environment__item photo-environment__weather-item" role="img"
-      aria-label={`날씨 ${weatherDescription}`} title={weatherDescription}>
-      <Icon className={`photo-environment__weather photo-environment__weather--${weatherCode?.toLowerCase().replace('_', '-')}`}
-        name={weather.icon} size={size} aria-hidden="true" />
+    {(weather || unknownWeather) && <span className={`photo-environment__item photo-environment__weather-item${unknownWeather ? ' photo-environment__weather-item--unknown' : ''}`} role="img"
+      aria-label={`날씨 ${weatherDescription}`} title={weather ? weatherDescription : undefined}>
+      <Icon className={`photo-environment__weather photo-environment__weather--${unknownWeather ? 'unknown' : weatherCode?.toLowerCase().replace('_', '-')}`}
+        name={weather?.icon ?? 'WeatherSunny'} size={size} aria-hidden="true" />
+      {unknownWeather && <span className="photo-environment__unknown-mark" aria-hidden="true">?</span>}
     </span>}
-    {weather && phase && <span className="photo-environment__separator" aria-hidden="true" />}
+    {(weather || unknownWeather) && phase && <span className="photo-environment__separator" aria-hidden="true" />}
     {phase && <span className="photo-environment__item photo-environment__time-item">
       <Icon className={`photo-environment__time photo-environment__time--${phaseCode?.toLowerCase()}`} name={phase.icon} size={size} aria-hidden="true" />
     </span>}
@@ -105,8 +114,13 @@ export function ReviewEnvironmentBadge({ environment, compact = false }: { envir
       onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
       <strong className="photo-environment-popover__title">등산 당시 환경</strong>
       <dl className="photo-environment-popover__list">
-        {weather && <div><dt>날씨</dt><dd><Icon className={`photo-environment__weather photo-environment__weather--${weatherCode?.toLowerCase().replace('_', '-')}`}
-          name={weather.icon} size={22} aria-hidden="true" /><span>{weatherDescription}</span></dd></div>}
+        {(weather || unknownWeather) && <div><dt>날씨</dt><dd>{unknownWeather
+          ? <span className="photo-environment__weather-item--unknown" role="img" aria-label="날씨 미확인">
+              <Icon className="photo-environment__weather photo-environment__weather--unknown" name="WeatherSunny" size={22} aria-hidden="true" />
+              <span className="photo-environment__unknown-mark" aria-hidden="true">?</span>
+            </span>
+          : <><Icon className={`photo-environment__weather photo-environment__weather--${weatherCode?.toLowerCase().replace('_', '-')}`}
+              name={weather?.icon ?? 'WeatherSunny'} size={22} aria-hidden="true" /><span>{weatherDescription}</span></>}</dd></div>}
         {phase && <div><dt>시간대</dt><dd><Icon className={`photo-environment__time photo-environment__time--${phaseCode?.toLowerCase()}`}
           name={phase.icon} size={22} aria-hidden="true" /><span>{phase.label}</span></dd></div>}
       </dl>
