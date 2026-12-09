@@ -73,16 +73,25 @@ public class CommunityCommandService {
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
-    public CommunityReviewEligibilityResponse getEligibleHikes(Long userId, Long mountainId) {
+    public CommunityReviewEligibilityResponse getEligibleHikes(Long userId, Long mountainId, boolean courseReview) {
         validateUser(userId);
         validateMountain(mountainId);
         OffsetDateTime now = OffsetDateTime.now(SERVICE_ZONE);
-        List<EligibleHikeResponse> hikes = reviewQueryRepository.findEligibleHikes(
+        List<EligibleHikeQueryResult> completedHikes = reviewQueryRepository.findEligibleHikes(
                 userId, mountainId, null, now.minus(REVIEW_WINDOW), now
-        ).stream().map(CommunityCommandService::eligibleHikeResponse).toList();
+        );
+        if (completedHikes.isEmpty()) {
+            return notEligible(CommunityReviewEligibilityCode.NO_COMPLETED_HIKE,
+                    "산행 완료 후 24시간 이내에만 작성할 수 있어요.");
+        }
+        List<EligibleHikeResponse> hikes = completedHikes.stream()
+                .filter(hike -> !courseReview
+                        || !reviewExists(CommunityReviewKind.COURSE, null, hike.courseId(), hike.hikeRecordId()))
+                .map(CommunityCommandService::eligibleHikeResponse)
+                .toList();
         return hikes.isEmpty()
-                ? notEligible(CommunityReviewEligibilityCode.NO_COMPLETED_HIKE,
-                        "산행 완료 후 24시간 이내에만 작성할 수 있어요.")
+                ? notEligible(CommunityReviewEligibilityCode.ALREADY_REVIEWED,
+                        "최근에 완료한 코스의 후기를 이미 작성했어요.")
                 : eligible(hikes);
     }
 

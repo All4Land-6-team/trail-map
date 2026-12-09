@@ -182,8 +182,8 @@ export const communityApi = {
     request<CommunitySpotDto[]>(`/mountains/${mountainId}/courses/${courseId}/photo-spots`, { signal }),
   mountainEligibility: (mountainId: string, signal?: AbortSignal) =>
     request<CommunityEligibilityDto>(`/mountains/${mountainId}/review-eligibility`, { signal }),
-  eligibleHikes: (mountainId: string, signal?: AbortSignal) =>
-    request<CommunityEligibilityDto>(`/mountains/${mountainId}/eligible-hikes`, { signal }),
+  eligibleHikes: (mountainId: string, signal?: AbortSignal, courseReview = false) =>
+    request<CommunityEligibilityDto>(`/mountains/${mountainId}/eligible-hikes${courseReview ? '?courseReview=true' : ''}`, { signal }),
   courseEligibility: (courseId: string, signal?: AbortSignal) =>
     request<CommunityEligibilityDto>(`/courses/${courseId}/review-eligibility`, { signal }),
   spotEligibility: (mountainId: string, targetType: CommunitySpotDto['targetType'], targetId: string, signal?: AbortSignal, hikeRecordId?: number) =>

@@ -191,6 +191,26 @@ class CommunityCommandApiIntegrationTest {
     }
 
     @Test
+    void 코스_후기_목록은_이미_작성한_산행만_제외한다() throws Exception {
+        long reviewedHikeId = insertCompletedHike(courseId, 2);
+        long availableHikeId = insertCompletedHike(courseId, 1);
+
+        mockMvc.perform(asUser(post("/v1/community/courses/" + courseId + "/reviews"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(reviewJson(reviewedHikeId, "첫 번째 산행의 코스 후기입니다.", 4)))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(asUser(get("/v1/community/mountains/" + mountainId + "/eligible-hikes?courseReview=true")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.eligibilityCode").value("ELIGIBLE"))
+                .andExpect(jsonPath("$.data.hikes.length()").value(1))
+                .andExpect(jsonPath("$.data.hikes[0].hikeRecordId").value(availableHikeId));
+        mockMvc.perform(asUser(get("/v1/community/mountains/" + mountainId + "/eligible-hikes")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.hikes.length()").value(2));
+    }
+
+    @Test
     void 후기_자격_없음과_중복_사유를_구분해_반환한다() throws Exception {
         long otherCourseId = jdbcTemplate.queryForObject("""
                 INSERT INTO course (mountain_id, course_name, course_geometry, source_id, source_hash, imported_at)
@@ -214,6 +234,10 @@ class CommunityCommandApiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.eligibilityCode").value("ALREADY_REVIEWED"))
                 .andExpect(jsonPath("$.data.reason").value("오늘 산행에서 해당 코스 후기를 이미 작성했어요."))
+                .andExpect(jsonPath("$.data.hikes.length()").value(0));
+        mockMvc.perform(asUser(get("/v1/community/mountains/" + mountainId + "/eligible-hikes?courseReview=true")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.eligibilityCode").value("ALREADY_REVIEWED"))
                 .andExpect(jsonPath("$.data.hikes.length()").value(0));
     }
 

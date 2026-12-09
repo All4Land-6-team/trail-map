@@ -1034,7 +1034,7 @@ export function CommunityPage({ initialScreen = 'mountainSelect', initialMountai
           : kind === 'course'
             ? targetId
               ? communityApi.courseEligibility(targetId)
-              : communityApi.eligibleHikes(mountainId)
+              : communityApi.eligibleHikes(mountainId, undefined, true)
             : targetSpot
               ? communityApi.spotEligibility(mountainId, targetSpot.targetType, targetSpot.targetId, undefined,
                 screen === 'spotPicker' && spotHikeId ? Number(spotHikeId)

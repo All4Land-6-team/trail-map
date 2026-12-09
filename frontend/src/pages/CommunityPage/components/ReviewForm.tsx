@@ -54,7 +54,7 @@ export function ReviewForm({ draft, mountainName, spot, errors, canSubmit, onCha
               <span aria-hidden="true">!</span>
             </button>
             <span id="community-course-review-rule" role="tooltip" className="community-course-options__tooltip">
-              최근 24시간 안에 완료한 코스만 표시됩니다.
+              최근 24시간 안에 완료하고 아직 후기를 작성하지 않은 코스만 표시됩니다.
             </span>
           </span>
         </legend>

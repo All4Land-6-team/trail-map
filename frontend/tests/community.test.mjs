@@ -344,14 +344,14 @@ test('코스 후기 폼은 코스 선택, 평점, 내용, 사진 순서로 표�
   const photos = form.indexOf('<PhotoField');
   assert.ok(coursePicker < rating && rating < content && content < photos);
   assert.match(styles, /community-form-layout--review-course \.community-rating-section \.af-rating-input__star \{[^}]*color:#d98a26;[^}]*font-size:34px/);
-  assert.match(form, /aria-label="코스 후기 작성 조건"[\s\S]*최근 24시간 안에 완료한 코스만 표시됩니다\./);
+  assert.match(form, /aria-label="코스 후기 작성 조건"[\s\S]*최근 24시간 안에 완료하고 아직 후기를 작성하지 않은 코스만 표시됩니다\./);
   assert.match(styles, /community-form-layout--review \.community-field-label \{ font-size:14px; line-height:20px; \}/);
   assert.match(styles, /community-form-layout--review \.community-photo-field \.af-photo-slot--add,[\s\S]*community-form-layout--review \.community-photo-field \.af-photo-slot--photo \{ width:100px; height:100px; \}/);
 });
 
-test('코스 전체 후기 등록은 코스 ID 없이도 완료 산행을 조회한다', () => {
+test('코스 전체 후기 등록은 아직 후기 없는 완료 산행만 조회한다', () => {
   const source = readFileSync(new URL('../src/pages/CommunityPage/CommunityPage.tsx', import.meta.url), 'utf8');
-  assert.match(source, /kind === 'course'[\s\S]*targetId[\s\S]*communityApi\.courseEligibility\(targetId\)[\s\S]*communityApi\.eligibleHikes\(mountainId\)/);
+  assert.match(source, /kind === 'course'[\s\S]*targetId[\s\S]*communityApi\.courseEligibility\(targetId\)[\s\S]*communityApi\.eligibleHikes\(mountainId, undefined, true\)/);
 });
 
 test('스팟 후기 등록은 완료 산행을 확인한 뒤 통합 화면을 연다', () => {

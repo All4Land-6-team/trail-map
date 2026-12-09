@@ -42,9 +42,10 @@ public class CommunityCommandController {
     @GetMapping("/mountains/{mountainId}/eligible-hikes")
     public ResponseEntity<SuccessResponse<CommunityReviewEligibilityResponse>> getEligibleHikes(
             @CurrentUserId Long userId,
-            @Positive @PathVariable Long mountainId
+            @Positive @PathVariable Long mountainId,
+            @RequestParam(defaultValue = "false") boolean courseReview
     ) {
-        return response(SuccessResponse.ok(commandService.getEligibleHikes(userId, mountainId)));
+        return response(SuccessResponse.ok(commandService.getEligibleHikes(userId, mountainId, courseReview)));
     }
 
     @GetMapping("/mountains/{mountainId}/review-eligibility")
