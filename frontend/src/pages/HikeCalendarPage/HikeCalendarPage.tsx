@@ -5,7 +5,7 @@ import { Button } from "../../components/common/Button";
 import { Calendar } from "../../components/hike";
 import { BottomNavigation, TopBar } from "../../components/layout";
 import { navigate, readHashParams } from "../../hooks/useHashRoute";
-import { useHikeSchedules, useScheduleSavedAt } from "../../store/hikeScheduleStore";
+import { loadSchedulesForMonth, useHikeSchedules, useScheduleSavedAt } from "../../store/hikeScheduleStore";
 import { useHikeSession } from "../../store/hikeSessionStore";
 import { useFinishPastHikeDay } from "../../store/hikeDayEnd";
 import { useScheduleDateStatus, useScheduleRecord } from "../../store/scheduleRecord";
@@ -54,6 +54,8 @@ export function HikeCalendarPage() {
   const savedAt = useScheduleSavedAt();
   const [selected, setSelected] = useState(initialDate);
   const [month, setMonth] = useState(() => new Date(selected.getFullYear(), selected.getMonth(), 1));
+  // 처음 불러온 기간(지난 6개월) 밖의 달로 넘기면 그 달 일정과 기록 요약을 불러와 완료한 날을 칠한다.
+  useEffect(() => { loadSchedulesForMonth(month).catch(() => undefined); }, [month]);
 
   const selectedKey = toDateKey(selected);
   const schedule = schedules.find(item => item.date === selectedKey);

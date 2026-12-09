@@ -9,7 +9,7 @@ import { COURSE_ROUTE_COLOR, GRAY_ROUTE_COLOR } from "../../components/hike/hike
 import { BottomNavigation, TopBar } from "../../components/layout";
 import { navigate, readHashParams } from "../../hooks/useHashRoute";
 import { useScheduleCourse } from "../../hooks/useScheduleCourse";
-import { useHikeSchedules } from "../../store/hikeScheduleStore";
+import { loadSchedulesForMonth, useHikeSchedules } from "../../store/hikeScheduleStore";
 import { useScheduleRecord } from "../../store/scheduleRecord";
 import type { LngLat } from "../../types/hike";
 import { formatDuration, formatKoreanTime, parseDateKey } from "../../utils/hikeFormat";
@@ -50,6 +50,8 @@ export function HikeRecordPage() {
     return params.get("from") === "records"
       ? { period: params.get("period") ?? "year", offset: Math.min(0, Number(params.get("offset")) || 0) } : undefined;
   });
+  // 기록 탭에서 6개월보다 오래된 기록을 열면 그 달 일정이 아직 없으므로 불러온다.
+  useEffect(() => { loadSchedulesForMonth(date).catch(() => undefined); }, [date]);
   const schedule = useHikeSchedules().find(item => item.date === date);
   const record = useScheduleRecord(schedule);
   const scheduleCourse = useScheduleCourse(schedule);
