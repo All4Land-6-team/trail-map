@@ -183,9 +183,12 @@ function ExpandableReviewText({ content }: { content: string }) {
   }, [content])
 
   return <>
-    <p ref={paragraphRef} id={paragraphId} className={`community-quote__body${expanded ? ' community-quote__body--expanded' : ''}`}>{content}</p>
-    {canExpand && <button type="button" className="community-quote__expand" aria-expanded={expanded} aria-controls={paragraphId}
-      onClick={() => setExpanded(current => !current)}>{expanded ? '접기' : '...더보기'}</button>}
+    <p ref={paragraphRef} id={paragraphId} className={`community-quote__body${expanded ? ' community-quote__body--expanded' : ''}`}>{content}
+      {expanded && canExpand && <button type="button" className="community-quote__expand" aria-expanded="true" aria-controls={paragraphId}
+        onClick={() => setExpanded(false)}>접기</button>}
+    </p>
+    {!expanded && canExpand && <button type="button" className="community-quote__expand" aria-expanded="false" aria-controls={paragraphId}
+      onClick={() => setExpanded(true)}>...더보기</button>}
   </>
 }
 

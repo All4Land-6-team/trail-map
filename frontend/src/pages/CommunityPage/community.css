@@ -260,7 +260,7 @@
 .community-quote__body { display:-webkit-box; overflow:hidden; margin:5px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; -webkit-box-orient:vertical; -webkit-line-clamp:3; }
 .community-quote__body--expanded { display:block; overflow:visible; }
 .community-quote__expand { position:absolute; right:0; bottom:0; min-height:20px; padding:0 0 0 12px; border:0; color:var(--af-green-dark); background:linear-gradient(90deg,transparent 0,#fff 12px); font:600 11px/20px "Noto Sans KR",sans-serif; cursor:pointer; }
-.community-quote__body--expanded + .community-quote__expand { position:static; min-height:32px; margin-top:2px; padding:4px 0; background:transparent; }
+.community-quote__body--expanded .community-quote__expand { position:static; display:inline; min-height:0; margin-left:8px; padding:0; background:transparent; white-space:nowrap; }
 .community-quote__expand:focus-visible { outline:2px solid var(--af-green); outline-offset:2px; }
 .community-quote__photo { position:relative; flex:none; width:48px; height:48px; overflow:hidden; padding:0; border:0; border-radius:8px; background:#e8f1e7; cursor:pointer; }
 .community-quote__photo img { display:block; width:100%; height:100%; object-fit:cover; }
