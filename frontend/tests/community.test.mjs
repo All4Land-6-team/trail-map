@@ -372,7 +372,7 @@ test('새 스팟 등록 지도는 선택한 코스를 기존 스팟 선택 지�
   const registration = readFileSync(new URL('../src/pages/CommunityPage/components/SpotRegistration.tsx', import.meta.url), 'utf8');
   assert.match(page, /spotRegistrationCourses = useMemo[\s\S]*eligibleCourses\.flatMap/);
   assert.match(registration, /mode === 'postHike'[\s\S]*최근에 다녀온 코스/);
-  assert.match(registration, /mode === 'active' \? '진행 중인 코스에서' : '선택한 코스에서'/);
+  assert.match(registration, /activeSelection \? '진행 중인 코스에서' : '선택한 코스에서'/);
   assert.match(registration, /highlightedRoute=\{displayedMap\?\.route\}/);
   assert.doesNotMatch(registration, /highlightedRoutes=/);
   assert.doesNotMatch(registration, /requestAnimationFrame\(locate\)/);
@@ -395,9 +395,9 @@ test('스팟 등록 지도는 등산 중 현재 위치를 우선하고 실패하
   assert.doesNotMatch(registration, /cooperativeGestures/);
   assert.match(registration, /ariaLabel="스팟 또는 새 위치 선택" onMarkerSelect=/);
   assert.match(registration, /center=\{mountainCenter\}[\s\S]*fitHighlightedRoute=\{!locationFocus\}/);
-  assert.match(registration, /mode === 'active' \? '진행 중인 코스에서' : '선택한 코스에서'/);
+  assert.match(registration, /activeSelection \? '진행 중인 코스에서' : '선택한 코스에서'/);
   assert.match(registration, /kind: 'current-location'[\s\S]*focusTarget=\{locationFocus \?\? undefined\}[\s\S]*fitHighlightedRoute=\{!locationFocus\}/);
-  assert.match(page, /initialCoordinate=\{spotRegistrationMode === 'active' \? activeHike\?\.currentPosition : undefined\}/);
+  assert.match(page, /initialCoordinate=\{spotRegistrationMode === 'active' \|\| spotHikeId === String\(activeHike\?\.hikeRecordId\)/);
   assert.match(registration, /initialSelection = initialCoordinate/);
   assert.doesNotMatch(registration, /mountainSpots\[0\]\?\.coordinate \?\? mountainCenter/);
   assert.match(map, /fitHighlightedRoute[\s\S]*map\.fitBounds/);
@@ -536,7 +536,8 @@ test('완료 산행 목록은 산행 후 통합 스팟 작성 화면에서 조�
   const registration = readFileSync(new URL('../src/pages/CommunityPage/components/SpotRegistration.tsx', import.meta.url), 'utf8');
   assert.match(source, /communityApi\.courses\(mountainId, controller\.signal\)[\s\S]*communityApi\.eligibleHikes\(mountainId, controller\.signal\)/);
   assert.match(source, /setSpotHikesLookup\(\{ mountainId, status: 'loaded' \}\)/);
-  assert.match(registration, /mode === 'postHike' && !fixedHikeId && recentCourses\.length > 0[\s\S]*name="spot-course"/);
+  assert.match(registration, /mode === 'postHike' && !fixedHikeId && \(recentCourses\.length > 0 \|\| recentCoursesStatus === 'loading'\)[\s\S]*name="spot-course"/);
+  assert.match(registration, /recentCourses\.map\(course =>[\s\S]*course\.isActive \? '등산 중'/);
   assert.match(registration, /recentCoursesStatus === 'loading'[\s\S]*community-course-option--skeleton/);
   assert.match(registration, /recentCoursesStatus !== 'loading'[\s\S]*최근 24시간 안에 완료한 산행이 없어요/);
   assert.match(source, /communityApi\.courseSpots\(registrationCourse\.id, controller\.signal\)/);
@@ -692,6 +693,7 @@ test('후기 환경정보는 공통 팝오버로 표시하고 카드 클릭과 �
   const cardCssSource = readFileSync(new URL('../src/components/review/review-carousel.css', import.meta.url), 'utf8');
   const pageSource = readFileSync(new URL('../src/pages/CommunityPage/CommunityPage.tsx', import.meta.url), 'utf8');
   const gallerySource = readFileSync(new URL('../src/pages/CommunityPage/components/SpotPhotoGallery.tsx', import.meta.url), 'utf8');
+  assert.match(badgeSource, /environment\?\.weatherStatus === 'PENDING'[\s\S]*photo-environment__pending-dot/);
   assert.match(badgeSource, /if \(!weather && !phase\) return null/);
   assert.match(badgeSource, /role="img"[\s\S]*aria-label=\{`날씨/);
   assert.doesNotMatch(badgeSource, /!compact && <span aria-hidden="true">\{weatherDescription\}<\/span>/);
@@ -761,7 +763,7 @@ test('이미 작성한 스팟 후기와 새 스팟 등록 지도 클릭을 구�
   assert.match(apiSource, /review-eligibility\$\{hikeRecordId \? `\?hikeRecordId=\$\{hikeRecordId\}` : ''\}/);
   assert.match(apiSource, /eligibilityCode: 'ELIGIBLE' \| 'NO_COMPLETED_HIKE' \| 'ALREADY_REVIEWED'/);
   assert.match(pageSource, /eligibility\.eligibilityCode !== 'ELIGIBLE'/);
-  assert.match(pageSource, /notify\(eligibility\.reason \?\? reviewEligibilityMessage\)/);
+  assert.match(pageSource, /activeSpotEligibility\?\.reason \?\? eligibility\.reason \?\? reviewEligibilityMessage/);
   assert.match(cssSource, /community-registration-error\.af-modal-layer \{[^}]*display:grid;[^}]*place-items:center/);
   assert.doesNotMatch(registrationSource, /onMarkerSelect=\{marker => \{ const found = spots\.find/);
   assert.match(registrationSource, /label="기존 스팟 선택" onClick=\{\(\) => chooseExisting\(spot\)\}/);

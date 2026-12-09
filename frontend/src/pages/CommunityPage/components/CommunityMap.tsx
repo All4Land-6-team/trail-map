@@ -187,7 +187,7 @@ export function CommunityMap({ markers = [], overviewMarker, mountainId, center 
   }, [showRoute, highlightedRoute, highlightedRouteColor, highlightedRoutes])
   useEffect(() => {
     if (!map || !isMountainSelection || !map.isStyleLoaded()) return
-    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : overlayVisible ? 110 : 80
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : overlayVisible ? 110 : 60
     routes.forEach(route => {
       const sourceId = `course-route-${route.id}`
       for (const layerId of [sourceId, `${sourceId}-outline`]) {

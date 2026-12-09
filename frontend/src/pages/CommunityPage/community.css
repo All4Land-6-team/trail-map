@@ -325,7 +325,7 @@
 .community-fixed-hike-card__text-placeholder { width:55%; }
 .community-form-layout--review-mountain .community-form-layout__scroll>h2:has(+ .community-fixed-hike-card) { margin-bottom:7px; }
 @media(prefers-reduced-motion:reduce) { .community-fixed-hike-card--skeleton,.community-fixed-hike-card__icon-placeholder,.community-fixed-hike-card__text-placeholder { animation:none; } }
-.community-form-layout--review-course .community-rating-section { margin-bottom:26px; }
+.community-form-layout--review-course .community-rating-section { margin-bottom:10px; }
 .community-form-layout--review-course .community-rating-section .community-field-label { margin-bottom:14px; color:#617b6c; font-size:14px; line-height:20px; font-weight:600; }
 .community-form-layout--review-course .community-rating-section .af-rating-input { min-height:48px; gap:0; padding:0; }
 .community-form-layout--review-course .community-rating-section .af-rating-input__star { width:42px; height:48px; color:#d98a26; font-size:34px; }
@@ -403,7 +403,8 @@
 .community-register__map .community-map { transition:opacity 180ms ease; }
 .community-register__map--loading .community-map { opacity:0; pointer-events:none; }
 .community-register__map .community-map__pin { transition:opacity 110ms ease; }
-.community-register__map .community-map[data-overlay-visible="false"] .community-map__pin { opacity:0; pointer-events:none; transition-duration:80ms; }
+.community-register__map .community-map[data-overlay-visible="false"] .community-map__pin { opacity:0; pointer-events:none; transition-duration:60ms; }
+.community-register__map .community-map__marker--disappearing .community-map__pin { opacity:0; pointer-events:none; transition-duration:60ms; }
 @media(prefers-reduced-motion:reduce) { .community-register__map .community-map,.community-register__map .community-map__pin { transition:none; } }
 .community-register__map .af-spot-marker__label { opacity:0; pointer-events:none; transition:opacity 140ms ease; }
 .community-register__map :is(.community-map__pin--selected,.af-spot-marker:hover,.af-spot-marker:focus-visible) .af-spot-marker__label { opacity:1; }

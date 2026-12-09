@@ -79,7 +79,7 @@ function AuthenticatedApp({ route }: { route: string }) {
         spotRegistrationMode={query.get('mode') === 'active' ? 'active' : 'postHike'}
         originTab={returnTo.startsWith('hikes/active') || returnTo.startsWith('hikes/today') ? 'home'
           : returnTo.startsWith('hikes/') ? 'myHikes' : undefined}
-        activeHike={query.get('mode') === 'active' && hikeSession && hikeSession.phase !== 'complete' ? {
+        activeHike={hikeSession && hikeSession.phase !== 'complete' ? {
           hikeRecordId: hikeSession.hikeRecordId, courseId: hikeTargetIds(hikeSession).courseId,
           currentPosition: hikeSession.currentPosition, startedAt: hikeSession.startedAt,
         } : undefined}
