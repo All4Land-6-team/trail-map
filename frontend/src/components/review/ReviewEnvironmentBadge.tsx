@@ -77,6 +77,14 @@ export function ReviewEnvironmentBadge({ environment, compact = false }: { envir
 
   const stopPointer = (event: PointerEvent<HTMLButtonElement>) => event.stopPropagation()
   const toggle = (event: MouseEvent<HTMLButtonElement>) => { event.stopPropagation(); setOpen(current => !current) }
+  if (environment?.weatherStatus === 'PENDING') return <span
+    className={`photo-environment${compact ? ' photo-environment--compact' : ''}`} role="status" aria-label="날씨와 시간대 확인 중">
+    <span className="photo-environment__pending" aria-hidden="true">
+      <span className="photo-environment__pending-dot" />
+      <span className="photo-environment__separator" />
+      <span className="photo-environment__pending-dot" />
+    </span>
+  </span>
   if (!weather && !phase) return null
 
   return <span className={`photo-environment${compact ? ' photo-environment--compact' : ''}`}>

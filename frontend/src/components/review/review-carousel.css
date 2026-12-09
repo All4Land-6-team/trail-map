@@ -12,7 +12,7 @@
 .community-review-card__record { display:flex; min-width:0; height:24px; align-items:center; justify-content:space-between; gap:6px; color:#617b6c; font-size:12px; line-height:20px; white-space:nowrap; }
 .community-review-card__author-row { display:flex; min-width:0; height:20px; align-items:center; justify-content:space-between; gap:7px; margin-top:-2px; white-space:nowrap; }
 .community-review-card__author-row strong { min-width:0; overflow:hidden; flex:1; color:var(--af-ink); font-size:13px; font-weight:600; line-height:20px; text-overflow:ellipsis; white-space:nowrap; }
-.community-review-card__weather,.community-review-card__rating { display:flex; width:72px; flex:none; align-items:center; justify-content:flex-start; transform:translateX(4px); }
+.community-review-card__weather,.community-review-card__rating { display:flex; width:72px; flex:none; align-items:center; justify-content:flex-start; transform:translateX(12px); }
 .community-review-card__rating { position:relative; z-index:2; pointer-events:none; }
 .community-review-card__rating .review-rating { margin-left:4px; }
 .community-review-card--skeleton { animation:community-review-skeleton-pulse 1.4s ease-in-out infinite alternate; }
