@@ -6,7 +6,15 @@
 .photo-environment__item { display:inline-flex; min-width:0; height:20px; align-items:center; gap:3px; padding:0; border:0; background:transparent; line-height:20px; white-space:nowrap; }
 .photo-environment__item .af-icon__glyph, .photo-environment-popover .af-icon__glyph { mask-size:contain; -webkit-mask-size:contain; }
 .photo-environment__separator { width:1px; height:14px; flex:none; background:#c8d5ca; }
+.photo-environment__pending { display:inline-flex; height:24px; align-items:center; gap:5px; padding:2px 4px; box-sizing:border-box; }
+.photo-environment__pending-dot { width:19px; height:19px; border-radius:6px; background:#d8e3d9; animation:photo-environment-pending 1.4s ease-in-out infinite alternate; }
+.photo-environment--compact .photo-environment__pending-dot { width:17px; height:17px; }
+@keyframes photo-environment-pending { to { opacity:.45; } }
+@media (prefers-reduced-motion:reduce) { .photo-environment__pending-dot { animation:none; } }
 .photo-environment__weather--sunny { color:#b56a00; }
+.photo-environment__weather--unknown { color:#94a89b; }
+.photo-environment__weather-item--unknown { position:relative; display:inline-flex; align-items:center; }
+.photo-environment__unknown-mark { position:absolute; top:-3px; right:-5px; color:#526b5d; font-size:9px; line-height:11px; font-weight:700; }
 .photo-environment__weather--partly-cloudy { color:#956510; }
 .photo-environment__weather--cloudy, .photo-environment__weather--fog { color:#687780; }
 .photo-environment__weather--rain { color:#2f78b7; }

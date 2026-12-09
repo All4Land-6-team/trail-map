@@ -5,6 +5,7 @@ import { Icon } from '../../../components/common/Icon'
 import type { CompletedHike } from '../../../store/hikeSessionStore'
 import type { CommunitySpot, ReviewDraft } from '../../../types/community'
 import { PhotoField } from './PhotoField'
+import { FixedHikeCard } from './FixedHikeCard'
 
 type Props = {
   draft: ReviewDraft
@@ -13,6 +14,10 @@ type Props = {
   errors: Record<string, string>
   canSubmit: boolean
   eligibleCourses: readonly CompletedHike[]
+  fixedHikeId?: string
+  fixedHikeMountainName?: string
+  fixedHikeCourseName?: string
+  fixedHikeLoading: boolean
   onChange: (patch: Partial<ReviewDraft>) => void
   onError: (message: string) => void
   onChooseSpot: () => void
@@ -21,13 +26,16 @@ type Props = {
 }
 
 export function ReviewForm({ draft, mountainName, spot, errors, canSubmit, onChange, onError, onChooseSpot,
-  eligibleCourses, onNewSpot, onSubmit }: Props) {
+  eligibleCourses, fixedHikeId, fixedHikeMountainName, fixedHikeCourseName, fixedHikeLoading, onNewSpot, onSubmit }: Props) {
+  const fixedCourse = eligibleCourses.find(course => course.id === fixedHikeId)
   const completedAt = (finishedAt: string) => new Intl.DateTimeFormat('ko-KR', {
     month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
   }).format(new Date(finishedAt))
   return <div className={`community-form-layout community-form-layout--review community-form-layout--review-${draft.kind}`}>
     <div className="community-form-layout__scroll">
       <h2>{draft.kind === 'mountain' ? `${mountainName} 후기` : draft.kind === 'spot' ? spot?.name ?? '스팟 후기' : '코스 후기'}</h2>
+      {fixedHikeId && <FixedHikeCard mountainName={fixedHikeMountainName ?? mountainName}
+        courseName={fixedCourse?.courseName ?? fixedHikeCourseName} loading={fixedHikeLoading && !fixedCourse} />}
       {draft.kind === 'spot' && <div className="community-form-section">
         <p className="community-form-subtitle">스팟 후기</p>
         <button type="button" className="community-target-card" onClick={onChooseSpot}>
@@ -38,7 +46,7 @@ export function ReviewForm({ draft, mountainName, spot, errors, canSubmit, onCha
         {errors.target && <p className="community-field-error" role="alert">{errors.target}</p>}
         <button type="button" className="community-inline-link" onClick={onNewSpot}>찾는 스팟이 없나요? 새 스팟 등록</button>
       </div>}
-      {draft.kind === 'course' && <fieldset className="community-form-section community-course-options">
+      {draft.kind === 'course' && !fixedHikeId && <fieldset className="community-form-section community-course-options">
         <legend className="community-field-label community-course-options__legend">
           <span>후기를 남길 코스</span>
           <span className="community-course-options__info">
@@ -46,7 +54,7 @@ export function ReviewForm({ draft, mountainName, spot, errors, canSubmit, onCha
               <span aria-hidden="true">!</span>
             </button>
             <span id="community-course-review-rule" role="tooltip" className="community-course-options__tooltip">
-              최근 24시간 안에 완료한 코스만 표시됩니다.
+              최근 24시간 안에 완료하고 아직 후기를 작성하지 않은 코스만 표시됩니다.
             </span>
           </span>
         </legend>

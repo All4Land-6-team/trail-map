@@ -28,9 +28,14 @@ export function useRecordReviews(hikeRecordId: number | undefined) {
 }
 
 /** 고른 후기 종류로 커뮤니티의 기존 후기 작성 흐름을 연다. 작성을 마치거나 나가면 returnTo로 돌아온다. */
-export function openReviewWriting(kind: RecordReviewKind, mountainId: string | undefined, returnTo: string) {
-  const query = new URLSearchParams({ screen: "map", review: kind, returnTo });
+export function openReviewWriting(kind: RecordReviewKind, mountainId: string | undefined, returnTo: string,
+  hike?: { recordId?: number; courseId?: string; mountainName?: string; courseName?: string }) {
+  const query = new URLSearchParams({ screen: kind === "spot" ? "newSpot" : "review", review: kind, returnTo });
   if (mountainId) query.set("mountain", mountainId);
+  if (hike?.recordId !== undefined) query.set("hikeRecord", String(hike.recordId));
+  if (hike?.courseId) query.set("course", hike.courseId);
+  if (hike?.recordId !== undefined && hike.mountainName) query.set("mountainName", hike.mountainName);
+  if (hike?.recordId !== undefined && hike.courseName) query.set("courseName", hike.courseName);
   navigate(`community?${query}`);
 }
 

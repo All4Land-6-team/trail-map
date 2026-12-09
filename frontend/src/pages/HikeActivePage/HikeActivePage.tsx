@@ -4,6 +4,7 @@ import { Marker, type MapLibreMap } from "maplibre-gl";
 import { useCourseUserSpots } from "../../hooks/useCourseUserSpots";
 import { findCourse } from "../../api/hikeMock";
 import { Button } from "../../components/common/Button";
+import { AppRouteLoading } from "../../components/common/AppRouteLoading";
 import { Toast } from "../../components/feedback";
 import { hikeTargetIds, setHikeAlerts, useHikeSession } from "../../store/hikeSessionStore";
 import { useRestoreActiveHike } from "../../store/hikeSessionRestore";
@@ -83,7 +84,7 @@ export function HikeActivePage() {
     map.flyTo({ center: coordinate, zoom: 16, duration: 500 });
     return true;
   };
-  if (!session && restoring) return <main className="hike-page__empty-state"><p>진행 중인 등산을 불러오는 중이에요.</p></main>;
+  if (!session && restoring) return <AppRouteLoading label="진행 중인 등산을 불러오는 중이에요" />;
   if (!session || !hike || session.phase === "complete") return <main className="hike-page__empty-state">
     <p>진행 중인 등산이 없어요.</p><Button label="오늘의 등산 보기" onClick={() => navigate(hikePaths.today)} /></main>;
 

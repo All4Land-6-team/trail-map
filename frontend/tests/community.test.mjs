@@ -104,8 +104,8 @@ test('커뮤니티 필터는 전체·산·코스·스팟 순서와 목적에 맞
   assert.match(cssSource, /@media\(prefers-reduced-motion:reduce\) \{[^}]*community-map__marker--appearing[^}]*community-map__marker--disappearing[^}]*animation:none/);
   assert.match(cssSource, /community-map__pin \.af-spot-marker \{[^}]*width:44px;[^}]*height:44px/);
   assert.match(cssSource, /community-map__pin \.af-spot-marker::before \{[^}]*inset:6px/);
-  assert.match(cssSource, /community-picker \.community-map__pin--selected \.af-spot-marker::before \{[^}]*border:2px solid var\(--af-green\)/);
-  assert.match(cssSource, /community-picker \.community-map__pin--selected \.af-spot-marker::after \{[^}]*content:"\\2713"/);
+  assert.match(cssSource, /community-register \.community-map__pin--selected \.af-spot-marker::before \{[^}]*border:2px solid var\(--af-green\)/);
+  assert.match(cssSource, /community-register \.community-map__pin--selected \.af-spot-marker::after \{[^}]*content:"\\2713"/);
   assert.match(cssSource, /community-map__cluster-choices \{[^}]*left:calc\(50% \+ 19px\);[^}]*width:164px;[^}]*padding:10px/);
   assert.match(cssSource, /community-map__cluster-choices \{[^}]*overflow-y:auto;[^}]*overscroll-behavior:contain;[^}]*touch-action:pan-y/);
   assert.match(cssSource, /community-map__cluster-choices--left \{[^}]*right:calc\(50% \+ 19px\)/);
@@ -258,7 +258,7 @@ test('북한산 커뮤니티 지도들은 공용 Terrain-RGB 상태와 연결한
   assert.match(source, /onTerrainStatusChange=\{setTerrainStatus\}/);
   assert.match(source, /terrainEnabled && terrainStatus !== 'ready'/);
   assert.match(page, /community-page__map--detail[\s\S]*mountainId=\{terrainMountainId\}/);
-  assert.match(page, /community-picker__map[\s\S]*mountainId=\{terrainMountainId\}/);
+  assert.match(page, /<SpotRegistration[\s\S]*terrainMountainId=\{terrainMountainId\}/);
   assert.match(registration, /<CommunityMap[\s\S]*mountainId=\{terrainMountainId\}/);
 });
 
@@ -344,20 +344,20 @@ test('코스 후기 폼은 코스 선택, 평점, 내용, 사진 순서로 표�
   const photos = form.indexOf('<PhotoField');
   assert.ok(coursePicker < rating && rating < content && content < photos);
   assert.match(styles, /community-form-layout--review-course \.community-rating-section \.af-rating-input__star \{[^}]*color:#d98a26;[^}]*font-size:34px/);
-  assert.match(form, /aria-label="코스 후기 작성 조건"[\s\S]*최근 24시간 안에 완료한 코스만 표시됩니다\./);
+  assert.match(form, /aria-label="코스 후기 작성 조건"[\s\S]*최근 24시간 안에 완료하고 아직 후기를 작성하지 않은 코스만 표시됩니다\./);
   assert.match(styles, /community-form-layout--review \.community-field-label \{ font-size:14px; line-height:20px; \}/);
   assert.match(styles, /community-form-layout--review \.community-photo-field \.af-photo-slot--add,[\s\S]*community-form-layout--review \.community-photo-field \.af-photo-slot--photo \{ width:100px; height:100px; \}/);
 });
 
-test('코스 전체 후기 등록은 코스 ID 없이도 완료 산행을 조회한다', () => {
+test('코스 전체 후기 등록은 아직 후기 없는 완료 산행만 조회한다', () => {
   const source = readFileSync(new URL('../src/pages/CommunityPage/CommunityPage.tsx', import.meta.url), 'utf8');
-  assert.match(source, /kind === 'course'[\s\S]*targetId[\s\S]*communityApi\.courseEligibility\(targetId\)[\s\S]*communityApi\.eligibleHikes\(mountainId\)/);
+  assert.match(source, /kind === 'course'[\s\S]*targetId[\s\S]*communityApi\.courseEligibility\(targetId\)[\s\S]*communityApi\.eligibleHikes\(mountainId, undefined, true\)/);
 });
 
-test('스팟 후기 등록은 완료 산행을 확인한 뒤 선택 화면을 연다', () => {
+test('스팟 후기 등록은 완료 산행을 확인한 뒤 통합 화면을 연다', () => {
   const source = readFileSync(new URL('../src/pages/CommunityPage/CommunityPage.tsx', import.meta.url), 'utf8');
-  assert.match(source, /const startMapReview = async[\s\S]*communityApi\.eligibleHikes\(mountainId\)[\s\S]*eligibleHikes\.length === 0[\s\S]*notify\(reviewEligibilityMessage\)[\s\S]*move\('spotPicker'\)/);
-  assert.match(source, /screen === 'spotPicker' && spotHikeId \? Number\(spotHikeId\)/);
+  assert.match(source, /const startMapReview = async[\s\S]*communityApi\.eligibleHikes\(mountainId\)[\s\S]*eligibleHikes\.length === 0[\s\S]*notify\(reviewEligibilityMessage\)[\s\S]*move\('newSpot'\)/);
+  assert.match(source, /communityApi\.spotEligibility\(mountainId, spot\.targetType, spot\.targetId, controller\.signal, Number\(spotHikeId\)\)/);
 });
 
 test('산행 후 스팟 등록은 가장 최근에 완료한 코스를 기본 경로로 사용한다', () => {
@@ -372,9 +372,8 @@ test('새 스팟 등록 지도는 선택한 코스를 기존 스팟 선택 지�
   const registration = readFileSync(new URL('../src/pages/CommunityPage/components/SpotRegistration.tsx', import.meta.url), 'utf8');
   assert.match(page, /spotRegistrationCourses = useMemo[\s\S]*eligibleCourses\.flatMap/);
   assert.match(registration, /mode === 'postHike'[\s\S]*최근에 다녀온 코스/);
-  assert.match(registration, /mode === 'active' \? '진행 중인 코스에서' : '선택한 코스에서'/);
-  assert.match(page, /highlightedRoute=\{registrationCourse\?\.coordinates\}/);
-  assert.match(registration, /highlightedRoute=\{routeCoordinates\}/);
+  assert.match(registration, /activeSelection \? '진행 중인 코스에서' : '선택한 코스에서'/);
+  assert.match(registration, /highlightedRoute=\{displayedMap\?\.route\}/);
   assert.doesNotMatch(registration, /highlightedRoutes=/);
   assert.doesNotMatch(registration, /requestAnimationFrame\(locate\)/);
 });
@@ -394,18 +393,12 @@ test('스팟 등록 지도는 등산 중 현재 위치를 우선하고 실패하
   assert.match(registration, /initialSelection \? \{ coordinate: initialSelection/);
   assert.doesNotMatch(registration, /requestAnimationFrame\(locate\)/);
   assert.doesNotMatch(registration, /cooperativeGestures/);
-  assert.match(registration, /ariaLabel="새 스팟 위치 지정" onMapSelect=/);
+  assert.match(registration, /ariaLabel="스팟 또는 새 위치 선택" onMarkerSelect=/);
   assert.match(registration, /center=\{mountainCenter\}[\s\S]*fitHighlightedRoute=\{!locationFocus\}/);
-  assert.match(registration, /mode === 'active' \? '진행 중인 코스에서' : '선택한 코스에서'/);
-  assert.match(page, /activePickerPosition[\s\S]*name: '현재 위치'[\s\S]*focusTarget=\{spotPickerFocus \?\? undefined\}[\s\S]*fitHighlightedRoute=\{!spotPickerFocus\}/);
-  assert.match(page, /className="community-page__map--picker"[\s\S]*focusTarget=\{spotPickerFocus \?\? undefined\}/);
-  assert.match(map, /className\?\.includes\('community-page__map--picker'\)[\s\S]*focusTarget\.coordinate/);
-  assert.match(page, /setScreens\(current => spotRegistrationMode === 'active' \? \[\.\.\.current, 'review'\] : \['mountainSelect', 'map', 'review'\]\)/);
-  assert.match(page, /initialSpot=\{pendingSpot \?\? undefined\}/);
-  assert.match(registration, /initialSelection = initialSpot\?\.coordinate \?\? initialCoordinate/);
-  assert.match(registration, /useState<SpotType \| undefined>\(initialSpot\?\.type\)/);
-  assert.match(registration, /useState\(initialSpot\?\.name \?\? ''\)/);
-  assert.match(registration, /useState\(initialSpot\?\.distinct \?\? false\)/);
+  assert.match(registration, /activeSelection \? '진행 중인 코스에서' : '선택한 코스에서'/);
+  assert.match(registration, /kind: 'current-location'[\s\S]*focusTarget=\{locationFocus \?\? undefined\}[\s\S]*fitHighlightedRoute=\{!locationFocus\}/);
+  assert.match(page, /initialCoordinate=\{spotRegistrationMode === 'active' \|\| spotHikeId === String\(activeHike\?\.hikeRecordId\)/);
+  assert.match(registration, /initialSelection = initialCoordinate/);
   assert.doesNotMatch(registration, /mountainSpots\[0\]\?\.coordinate \?\? mountainCenter/);
   assert.match(map, /fitHighlightedRoute[\s\S]*map\.fitBounds/);
 });
@@ -425,22 +418,25 @@ test('등산 중 스팟 등록은 GPS 현재 위치와 사용자가 선택한 �
   assert.match(markerCss, /prefers-reduced-motion: reduce/);
 });
 
-test('새 스팟은 사진 없이 임시 보관하고 후기 제출 때 첫 후기와 함께 등록한다', () => {
+test('새 스팟과 첫 후기는 같은 화면에서 등록하고 사진은 이어서 올린다', () => {
   const page = readFileSync(new URL('../src/pages/CommunityPage/CommunityPage.tsx', import.meta.url), 'utf8');
   const registration = readFileSync(new URL('../src/pages/CommunityPage/components/SpotRegistration.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(registration, /PhotoField/);
-  assert.match(page, /setPendingSpot\(\{ name: spot\.name[\s\S]*clientRequestId: crypto\.randomUUID\(\)/);
-  assert.match(page, /draft\.kind === 'spot' && pendingSpot[\s\S]*communityApi\.createSpot/);
+  assert.match(registration, /<PhotoField photos=\{draft\.photos\}/);
+  assert.match(page, /await submitReview\(\{ name: spot\.name[\s\S]*clientRequestId \}\)/);
+  assert.match(page, /draft\.kind === 'spot' && spotToCreate[\s\S]*communityApi\.createSpot/);
   assert.match(page, /title: '사진을 올리지 못했어요'[\s\S]*void upload\(\)/);
 });
 
-test('등산 중 스팟 공유는 기존 스팟 선택부터 시작하고 새 스팟 등록을 선택 화면에서 제공한다', () => {
+test('등산 중 스팟 공유는 기존 스팟과 새 위치를 한 화면에서 선택한다', () => {
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   const activePage = readFileSync(new URL('../src/pages/HikeActivePage/HikeActivePage.tsx', import.meta.url), 'utf8');
   const page = readFileSync(new URL('../src/pages/CommunityPage/CommunityPage.tsx', import.meta.url), 'utf8');
   assert.match(activePage, /screen: "spotPicker"/);
   assert.match(app, /entry === 'spotPicker'/);
-  assert.match(page, /screen === 'spotPicker'[\s\S]*찾는 스팟이 없나요\? 새 스팟 등록/);
+  assert.match(page, /screen === 'newSpot' \|\| screen === 'spotPicker'\) && <SpotRegistration/);
+  const registration = readFileSync(new URL('../src/pages/CommunityPage/components/SpotRegistration.tsx', import.meta.url), 'utf8');
+  assert.match(registration, /onMarkerSelect=\{marker => \{[\s\S]*chooseExisting\(spot\)/);
+  assert.match(registration, /onMapSelect=\{point => \{ setCoordinate\(point\); setSelection\('new'\)/);
 });
 
 test('산·스팟·코스 후기 전체보기에서 처음 20개와 다음 20개를 조회한다', () => {
@@ -535,12 +531,16 @@ test('커뮤니티 상세는 대상별 필요한 데이터를 중복 호출 없�
   assert.match(pageSource, /course\.representativePhotoUrl/);
 });
 
-test('완료 산행 목록은 산행 후 기존 스팟 선택과 새 스팟 등록 화면에서 조회한다', () => {
+test('완료 산행 목록은 산행 후 통합 스팟 작성 화면에서 조회한다', () => {
   const source = readFileSync(new URL('../src/pages/CommunityPage/CommunityPage.tsx', import.meta.url), 'utf8');
-  assert.match(source, /if \(\(screen !== 'newSpot' && screen !== 'spotPicker'\) \|\| spotRegistrationMode === 'active' \|\| !mountainId \|\| courses\.length === 0\) return[\s\S]*communityApi\.eligibleHikes/);
-  assert.match(source, /screen === 'spotPicker'[\s\S]*spotRegistrationMode === 'postHike' && spotRegistrationCourses\.length > 0[\s\S]*name="picker-course"/);
+  const registration = readFileSync(new URL('../src/pages/CommunityPage/components/SpotRegistration.tsx', import.meta.url), 'utf8');
+  assert.match(source, /communityApi\.courses\(mountainId, controller\.signal\)[\s\S]*communityApi\.eligibleHikes\(mountainId, controller\.signal\)/);
+  assert.match(source, /setSpotHikesLookup\(\{ mountainId, status: 'loaded' \}\)/);
+  assert.match(registration, /mode === 'postHike' && !fixedHikeId && \(recentCourses\.length > 0 \|\| recentCoursesStatus === 'loading'\)[\s\S]*name="spot-course"/);
+  assert.match(registration, /recentCourses\.map\(course =>[\s\S]*course\.isActive \? '등산 중'/);
+  assert.match(registration, /recentCoursesStatus === 'loading'[\s\S]*community-course-option--skeleton/);
+  assert.match(registration, /recentCoursesStatus !== 'loading'[\s\S]*최근 24시간 안에 완료한 산행이 없어요/);
   assert.match(source, /communityApi\.courseSpots\(registrationCourse\.id, controller\.signal\)/);
-  assert.doesNotMatch(source, /Promise\.all\(\[[\s\S]{0,500}communityApi\.eligibleHikes/);
 });
 
 test('현재 코스와 새 코스는 courseId별로 겹치지 않는 고정 색상을 생성한다', () => {
@@ -693,7 +693,12 @@ test('후기 환경정보는 공통 팝오버로 표시하고 카드 클릭과 �
   const cardCssSource = readFileSync(new URL('../src/components/review/review-carousel.css', import.meta.url), 'utf8');
   const pageSource = readFileSync(new URL('../src/pages/CommunityPage/CommunityPage.tsx', import.meta.url), 'utf8');
   const gallerySource = readFileSync(new URL('../src/pages/CommunityPage/components/SpotPhotoGallery.tsx', import.meta.url), 'utf8');
-  assert.match(badgeSource, /if \(!weather && !phase\) return null/);
+  assert.match(badgeSource, /environment\?\.weatherStatus === 'PENDING'[\s\S]*photo-environment__pending-dot/);
+  assert.match(badgeSource, /if \(!weather && !unknownWeather && !phase\) return null/);
+  assert.match(badgeSource, /environment && !weatherCode && !pending/);
+  assert.match(badgeSource, /setExpiredPendingAt\(environment\.referenceAt\), 8_000/);
+  assert.match(badgeSource, /name=\{weather\?\.icon \?\? 'WeatherSunny'\}/);
+  assert.match(badgeSource, /photo-environment__unknown-mark/);
   assert.match(badgeSource, /role="img"[\s\S]*aria-label=\{`날씨/);
   assert.doesNotMatch(badgeSource, /!compact && <span aria-hidden="true">\{weatherDescription\}<\/span>/);
   assert.equal((badgeSource.match(/<span>\{phase\.label\}<\/span>/g) ?? []).length, 1);
@@ -709,7 +714,7 @@ test('후기 환경정보는 공통 팝오버로 표시하고 카드 클릭과 �
   assert.match(cssSource, /photo-environment__separator \{ width:1px; height:14px/);
   assert.match(cssSource, /photo-environment__item \.af-icon__glyph, \.photo-environment-popover \.af-icon__glyph \{ mask-size:contain; -webkit-mask-size:contain/);
   assert.match(cssSource, /photo-environment__trigger::before \{[^}]*inset:-10px -6px/);
-  assert.match(badgeSource, /photo-environment__weather--\$\{weatherCode\?\.toLowerCase\(\)\.replace\('_', '-'\)\}/);
+  assert.match(badgeSource, /photo-environment__weather--\$\{unknownWeather \? 'unknown' : weatherCode\?\.toLowerCase\(\)\.replace\('_', '-'\)\}/);
   for (const code of ['sunny', 'partly-cloudy', 'cloudy', 'rain', 'snow', 'fog', 'thunderstorm']) {
     assert.match(cssSource, new RegExp(`photo-environment__weather--${code}`));
   }
@@ -734,7 +739,11 @@ test('후기 환경정보는 공통 팝오버로 표시하고 카드 클릭과 �
   assert.match(pageSource, /community-quote__author-row/);
   assert.match(gallerySource, /community-gallery-review__record[\s\S]*ReviewEnvironmentBadge/);
   assert.match(gallerySource, /community-gallery-review__author-row/);
-  assert.match(pageSource, /weatherStatus === 'PENDING'[\s\S]*setPhotoPageRetry/);
+  assert.match(pageSource, /weatherStatus === 'PENDING'[\s\S]*setPendingEnvironment/);
+  assert.match(pageSource, /setTimeout\(\(\) => void refresh\(\), 4_000\)/);
+  assert.match(pageSource, /setTimeout\(\(\) => void refresh\(\), 8_000\)/);
+  assert.doesNotMatch(pageSource.slice(pageSource.indexOf("if (created.environment?.weatherStatus === 'PENDING')"),
+    pageSource.indexOf("notify(uploaded.length > 0", pageSource.indexOf("if (created.environment?.weatherStatus === 'PENDING')"))), /setPhotoPageRetry|setSpotDetailRetry/);
   assert.equal(existsSync(new URL('../src/assets/icons/weather/time-daytime.svg', import.meta.url)), true);
 });
 
@@ -762,8 +771,8 @@ test('이미 작성한 스팟 후기와 새 스팟 등록 지도 클릭을 구�
   assert.match(apiSource, /review-eligibility\$\{hikeRecordId \? `\?hikeRecordId=\$\{hikeRecordId\}` : ''\}/);
   assert.match(apiSource, /eligibilityCode: 'ELIGIBLE' \| 'NO_COMPLETED_HIKE' \| 'ALREADY_REVIEWED'/);
   assert.match(pageSource, /eligibility\.eligibilityCode !== 'ELIGIBLE'/);
-  assert.match(pageSource, /notify\(eligibility\.reason \?\? reviewEligibilityMessage\)/);
+  assert.match(pageSource, /activeSpotEligibility\?\.reason \?\? eligibility\.reason \?\? reviewEligibilityMessage/);
   assert.match(cssSource, /community-registration-error\.af-modal-layer \{[^}]*display:grid;[^}]*place-items:center/);
   assert.doesNotMatch(registrationSource, /onMarkerSelect=\{marker => \{ const found = spots\.find/);
-  assert.match(registrationSource, /label="기존 스팟에 추가" onClick=\{\(\) => onUseExisting\(spot\)\}/);
+  assert.match(registrationSource, /label="기존 스팟 선택" onClick=\{\(\) => chooseExisting\(spot\)\}/);
 });
