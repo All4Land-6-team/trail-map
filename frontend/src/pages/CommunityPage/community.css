@@ -253,7 +253,7 @@
 .community-quote__row { display:flex; align-items:flex-start; gap:10px; }
 .community-quote__text { position:relative; flex:1; min-width:0; }
 .community-quote__record-row { display:flex; min-width:0; height:24px; align-items:center; justify-content:space-between; gap:6px; color:#617b6c; }
-.community-quote__weather,.community-quote__rating { display:flex; width:72px; flex:none; align-items:center; justify-content:flex-start; transform:translateX(8px); }
+.community-quote__weather,.community-quote__rating { display:flex; width:72px; flex:none; align-items:center; justify-content:flex-start; transform:translateX(12px); }
 .community-quote__rating .review-rating { margin-left:4px; }
 .community-quote__author-row { display:flex; min-width:0; height:18px; align-items:center; justify-content:space-between; gap:7px; }
 .community-quote__author { min-width:0; overflow:hidden; flex:1; color:var(--af-ink); font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
