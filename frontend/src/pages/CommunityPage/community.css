@@ -216,8 +216,7 @@
 .community-review-list-page > h2 { flex:none; }
 .community-review-list-page > .community-quote-list { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; padding-bottom:calc(24px + var(--community-nav-height)); }
 .community-review-list-page > .community-quote-list::-webkit-scrollbar { display:none; }
-.community-review-list-page .community-quote { box-sizing:border-box; min-height:138px; padding:14px; border:1px solid var(--af-line); background:#fff; font-size:13px; line-height:20px; }
-.community-review-list-page .community-quote__row { min-height:108px; }
+.community-review-list-page .community-quote { box-sizing:border-box; flex:none; padding:14px; border:1px solid var(--af-line); background:#fff; font-size:13px; line-height:20px; }
 .community-gallery-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 .community-gallery-grid .community-gallery-tile { width:100%; height:auto; aspect-ratio:1; }
 .community-gallery-grid__skeleton { width:100%; aspect-ratio:1; border-radius:12px; background:#dce9dc; animation:community-skeleton-pulse 1.4s ease-in-out infinite alternate; }
@@ -254,7 +253,7 @@
 .community-quote__row { display:flex; align-items:flex-start; gap:10px; }
 .community-quote__text { position:relative; flex:1; min-width:0; }
 .community-quote__record-row { display:flex; min-width:0; height:24px; align-items:center; justify-content:space-between; gap:6px; color:#617b6c; }
-.community-quote__weather,.community-quote__rating { display:flex; width:72px; flex:none; align-items:center; justify-content:flex-start; }
+.community-quote__weather,.community-quote__rating { display:flex; width:72px; flex:none; align-items:center; justify-content:flex-start; transform:translateX(8px); }
 .community-quote__rating .review-rating { margin-left:4px; }
 .community-quote__author-row { display:flex; min-width:0; height:18px; align-items:center; justify-content:space-between; gap:7px; }
 .community-quote__author { min-width:0; overflow:hidden; flex:1; color:var(--af-ink); font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
