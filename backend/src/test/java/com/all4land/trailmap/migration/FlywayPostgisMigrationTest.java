@@ -37,7 +37,7 @@ class FlywayPostgisMigrationTest {
         var result = flyway.migrate();
 
         assertThat(result.success).isTrue();
-        assertThat(result.targetSchemaVersion).isEqualTo("21");
+        assertThat(result.targetSchemaVersion).isEqualTo("22");
 
         try (var connection = DriverManager.getConnection(
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()
@@ -54,7 +54,7 @@ class FlywayPostgisMigrationTest {
                     WHERE table_schema = 'public'
                       AND table_type = 'BASE TABLE'
                       AND table_name NOT IN ('flyway_schema_history', 'spatial_ref_sys')
-            """)).isEqualTo(23);                                         // V21에서 facility_report 삭제
+            """)).isEqualTo(24);                                         // V21에서 facility_report 삭제, V22에서 batch_run_log 추가
 
             assertThat(queryForInt(connection, """
                     SELECT count(*)

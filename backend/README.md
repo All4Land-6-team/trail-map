@@ -112,6 +112,33 @@ TERRAIN_CACHE_MAX_AGE=PT1H
 
 이동 거리는 경로 길이를 구면 거리(`geography`)로 계산하며, 위치를 한 번도 받지 않았으면 `null`입니다. 등산 종료는 진행 중 기록의 `hikeRecordId`로 `POST /api/v1/hike-records/{hikeRecordId}/finish`를 호출합니다.
 
+### 배치 실행 이력 (#246)
+
+날짜가 지난 진행 중 기록을 종료하는 배치(`hike-record-auto-finish`)는 매일 0시(Asia/Seoul)와 서버가 켜질 때 실행됩니다. 실행할 때마다 `batch_run_log`에 한 행을 남깁니다. 처리한 기록이 0건이어도, 실패해도 남습니다.
+
+| 컬럼 | 내용 |
+| --- | --- |
+| `batch_name` | 배치 이름 |
+| `trigger_type` | `SCHEDULED`(정해진 시각) · `STARTUP`(서버 시작) |
+| `run_status` | `SUCCESS` · `FAILED` |
+| `started_at`, `ended_at` | 시작·종료 시각 |
+| `processed_count` | 처리 건수 (실패하면 NULL) |
+| `error_message` | 실패 원인 (예외 종류와 메시지, 최대 1000자) |
+
+이력 저장이 실패해도 배치는 그대로 끝나고 경고 로그만 남습니다. 새 배치는 `BatchRunRecorder.run(이름, 계기, 작업)`으로 감싸면 같은 방식으로 기록됩니다.
+
+```sql
+-- 최근 실행
+SELECT trigger_type, run_status, started_at, processed_count, error_message
+FROM batch_run_log WHERE batch_name = 'hike-record-auto-finish' ORDER BY started_at DESC LIMIT 20;
+
+-- 날짜별 0시 실행 여부 (빠진 날짜가 있으면 그날은 예약 실행을 놓친 것)
+SELECT (started_at AT TIME ZONE 'Asia/Seoul')::date AS run_date, count(*) AS runs,
+       count(*) FILTER (WHERE run_status = 'FAILED') AS failed
+FROM batch_run_log WHERE batch_name = 'hike-record-auto-finish' AND trigger_type = 'SCHEDULED'
+GROUP BY 1 ORDER BY 1 DESC;
+```
+
 ### 등산 담기 API
 
 로그인한 계정에 담은 코스를 저장합니다(`saved_course`). 빼면 지우지 않고 `deleted_at`을 남기며, 같은 코스를 두 번 담을 수 없습니다.
