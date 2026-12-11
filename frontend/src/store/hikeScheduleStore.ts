@@ -48,6 +48,10 @@ function dateOffset(days: number) {
 
 let started = false;
 
+/** 처음 불러온 기간 밖이어서 따로 불러온 달 (YYYY-MM). 전체 일정을 다시 받으면 비운다. */
+const loadedMonths = new Set<string>();
+const loadingMonths = new Map<string, Promise<void>>();
+
 /** 통신이 끊겨 서버에 닿지 못했으면 이 계정의 저장본으로, 아니면(백엔드 없음·로그인 안 함) 예시 일정으로 동작한다. */
 function fallBack(error: unknown) {
   const cache = error instanceof HikeScheduleApiError && error.kind === "network"
@@ -59,7 +63,33 @@ function fallBack(error: unknown) {
 /** offline에서 서버에 다시 닿으면 api로 돌아간다. 닿지 못하면 network 오류를 던진다. */
 async function reconnect() {
   const schedules = await fetchHikeSchedules(dateOffset(-PAST_DAYS), dateOffset(FUTURE_DAYS));
+  loadedMonths.clear();
   setState({ mode: "api", schedules, savedAt: undefined });
+}
+
+/**
+ * 처음 불러온 기간(지난 6개월 ~ 앞으로 6개월) 밖의 달이면 그 달 일정을 서버에서 불러와 합친다.
+ * 캘린더에서 달을 넘길 때와 오래된 등산 기록을 열 때 쓴다. 이 기간 밖 일정은 기록 요약도 없어 캘린더에 완료 표시가 되지 않는다.
+ * api 모드가 아니거나 이미 불러온 달이면 아무것도 하지 않는다. month는 Date 또는 `YYYY-MM-DD`.
+ */
+export async function loadSchedulesForMonth(month: Date | string) {
+  const key = typeof month === "string" ? month.slice(0, 7) : toDateKey(month).slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(key)) return;
+  if (await whenScheduleModeReady() !== "api") return;
+  const [year, monthNumber] = key.split("-").map(Number);
+  const from = `${key}-01`;
+  const to = toDateKey(new Date(year, monthNumber, 0));
+  if (from >= dateOffset(-PAST_DAYS) && to <= dateOffset(FUTURE_DAYS)) return;
+  if (loadedMonths.has(key)) return;
+  const loading = loadingMonths.get(key);
+  if (loading) return loading;
+  const task = fetchHikeSchedules(from, to).then(fresh => {
+    if (state.mode !== "api") return;
+    loadedMonths.add(key);
+    setState({ schedules: [...state.schedules.filter(item => item.date < from || item.date > to), ...fresh] });
+  }).finally(() => { loadingMonths.delete(key); });
+  loadingMonths.set(key, task);
+  return task;
 }
 
 /** 백엔드 연결 여부를 확인하고 일정을 불러온다. 처음 구독할 때 한 번만 실행된다. */
@@ -136,6 +166,7 @@ export async function saveSchedule(schedule: HikeSchedule, { previousDate, repla
     if (state.mode !== "api") {
       // 실제 코스는 API에만 저장한다. 서버가 복구되면 같은 입력으로 다시 시도할 수 있다.
       const schedules = await fetchHikeSchedules(dateOffset(-PAST_DAYS), dateOffset(FUTURE_DAYS));
+      loadedMonths.clear();
       setState({ mode: "api", schedules });
     }
   }
