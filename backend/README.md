@@ -24,6 +24,17 @@ Java 21, Spring Boot, PostgreSQL/PostGIS 기반 백엔드입니다.
 검증 절차를 따릅니다. `application-secret.properties.example`에는 안전한
 자리표시자만 있으며 실제 비밀번호는 커밋하지 않습니다.
 
+## 상태 확인 (#244)
+
+`GET /api/actuator/health`는 서버가 떠 있고 DB에 연결되는지 알려 줍니다. 로그인이 필요 없고, 외부 감시 서비스가 주기적으로 호출하는 용도입니다.
+
+| 상황 | HTTP | 본문 |
+| --- | --- | --- |
+| 정상 | 200 | `{"status":"UP"}` |
+| DB 연결 실패 등 | 503 | `{"status":"DOWN"}` |
+
+응답에는 상태 값만 담습니다. `health` 외의 Actuator 주소(`env`, `beans` 등)는 열지 않습니다.
+
 ## 개발용 시드 데이터
 
 등산 일정 API를 화면과 함께 확인하려면 빈 개발 DB에 `docs/dev-seed-hike-courses.sql`을 실행합니다. 프론트 임시 코스 데이터와 같은 산 5개·코스 11개와 임시 사용자(1번)를 넣습니다. Flyway 마이그레이션이 아니므로 운영 DB에는 실행하지 않습니다.
