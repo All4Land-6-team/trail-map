@@ -5,6 +5,7 @@ import { pendingHikeActions } from "./hikeOfflineSync";
 import { findScheduleById, whenScheduleModeReady } from "./hikeScheduleStore";
 import { clearHikeSnapshot, loadHikeSnapshot, type HikeSessionSnapshot } from "./hikeSessionSnapshot";
 import { isPastHikeDay } from "./hikeDayEnd";
+import { onAuthUserChange } from "./authStore";
 import { fromRecord, getHikeSession, restoreHikeSession } from "./hikeSessionStore";
 
 // 새로고침·재접속 후 서버의 진행 중 기록으로 등산 상태를 다시 만든다. 앱이 켜진 뒤 한 번만 시도한다.
@@ -33,11 +34,14 @@ function mergeWithSnapshot(record: HikeRecord, saved: HikeSessionSnapshot | null
 
 let started = false;
 let restoring = false;
+/** 계정이 바뀔 때마다 늘린다. 이전 계정으로 시작한 복구가 늦게 끝나도 새 계정 화면에 이어 붙이지 않는다. */
+let generation = 0;
 const listeners = new Set<() => void>();
 
 async function restore() {
+  const current = generation;
   const mode = await whenScheduleModeReady();
-  if (getHikeSession()) return;
+  if (current !== generation || getHikeSession()) return;
   const loaded = loadHikeSnapshot();
   // 일정 날 24시가 지난 저장본은 서버가 이미 종료한 등산이라 이어 가지 않는다.
   const saved = loaded && isPastHikeDay(loaded) ? null : loaded;
@@ -51,10 +55,10 @@ async function restore() {
   try {
     record = await fetchActiveHikeRecord();
   } catch (error) {
-    if (saved && isHikeNetworkError(error) && !getHikeSession()) restoreFromSnapshot(saved);
+    if (current === generation && saved && isHikeNetworkError(error) && !getHikeSession()) restoreFromSnapshot(saved);
     return;
   }
-  if (getHikeSession()) return;
+  if (current !== generation || getHikeSession()) return;
   if (!record) {
     // 서버에 진행 중 기록이 없으면 이미 끝난 등산이다. 종료가 아직 대기 중이 아니면 저장본을 지운다.
     if (saved && !pendingHikeActions(saved.hikeRecordId).some(item => item.finishedAt)) clearHikeSnapshot(saved.hikeRecordId);
@@ -70,7 +74,9 @@ function start() {
   if (started) return;
   started = true;
   restoring = true;
+  const current = generation;
   void restore().finally(() => {
+    if (current !== generation) return;
     restoring = false;
     listeners.forEach(listener => listener());
   });
@@ -84,3 +90,11 @@ export function useRestoreActiveHike() {
     return () => { listeners.delete(listener); };
   }, () => restoring);
 }
+
+/** 로그아웃하거나 다른 계정으로 바뀌면 다음에 등산 화면을 열 때 새 계정의 진행 중 기록을 다시 확인한다. */
+onAuthUserChange(() => {
+  generation += 1;
+  started = false;
+  restoring = false;
+  listeners.forEach(listener => listener());
+});
