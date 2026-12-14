@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { HikeRecord } from "../api/hikeRecordApi";
 import type { HikeSchedule, LngLat } from "../types/hike";
+import { onAuthUserChange } from "./authStore.ts";
 import { saveHikeSnapshot } from "./hikeSessionSnapshot.ts";
 import { courseProgress, distanceMeters, gateCourseProgress, hasReachedCourse, OFF_COURSE_METERS, type CourseProgress } from "../utils/hikeTracking.ts";
 
@@ -54,6 +55,13 @@ let session: HikeSession | null = null;
 let completedHikes: CompletedHike[] = [];
 const listeners = new Set<() => void>();
 function notify() { listeners.forEach(listener => listener()); }
+// 로그아웃하거나 다른 계정으로 바뀌면 이전 계정의 진행 중 등산과 완료 목록을 비운다.
+// 휴대폰 저장본은 로그아웃할 때 지운다(api/auth). 로그인 만료로 풀렸을 때는 남겨 두고, 같은 계정으로 다시 로그인하면 이어 간다.
+onAuthUserChange(() => {
+  session = null;
+  completedHikes = [];
+  notify();
+});
 export function getHikeSession() { return session; }
 export function getCompletedHikes() { return completedHikes; }
 function update(next: HikeSession) {

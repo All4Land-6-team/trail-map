@@ -4,7 +4,7 @@ import {
 } from "../api/hikeScheduleApi";
 import { sampleSchedules, toDateKey } from "../api/hikeMock";
 import type { HikeSchedule } from "../types/hike";
-import { getAuthSession } from "./authStore";
+import { getAuthSession, onAuthUserChange } from "./authStore";
 import { loadScheduleCache, saveScheduleCache } from "./scheduleCache";
 
 // 화면 사이에서 일정 변경을 공유하는 저장소.
@@ -47,6 +47,9 @@ function dateOffset(days: number) {
 }
 
 let started = false;
+let listeningOnline = false;
+/** 계정이 바뀔 때마다 늘린다. 이전 계정으로 보낸 요청의 응답이 늦게 와도 새 계정의 목록에 섞지 않는다. */
+let generation = 0;
 
 /** 처음 불러온 기간 밖이어서 따로 불러온 달 (YYYY-MM). 전체 일정을 다시 받으면 비운다. */
 const loadedMonths = new Set<string>();
@@ -62,7 +65,9 @@ function fallBack(error: unknown) {
 
 /** offline에서 서버에 다시 닿으면 api로 돌아간다. 닿지 못하면 network 오류를 던진다. */
 async function reconnect() {
+  const current = generation;
   const schedules = await fetchHikeSchedules(dateOffset(-PAST_DAYS), dateOffset(FUTURE_DAYS));
+  if (current !== generation) return;
   loadedMonths.clear();
   setState({ mode: "api", schedules, savedAt: undefined });
 }
@@ -83,8 +88,9 @@ export async function loadSchedulesForMonth(month: Date | string) {
   if (loadedMonths.has(key)) return;
   const loading = loadingMonths.get(key);
   if (loading) return loading;
+  const current = generation;
   const task = fetchHikeSchedules(from, to).then(fresh => {
-    if (state.mode !== "api") return;
+    if (current !== generation || state.mode !== "api") return;
     loadedMonths.add(key);
     setState({ schedules: [...state.schedules.filter(item => item.date < from || item.date > to), ...fresh] });
   }).finally(() => { loadingMonths.delete(key); });
@@ -96,10 +102,12 @@ export async function loadSchedulesForMonth(month: Date | string) {
 function start() {
   if (started) return;
   started = true;
+  const current = generation;
   fetchHikeSchedules(dateOffset(-PAST_DAYS), dateOffset(FUTURE_DAYS), PROBE_TIMEOUT_MS)
-    .then(schedules => setState({ mode: "api", schedules }))
-    .catch(fallBack);
-  if (typeof window !== "undefined") {
+    .then(schedules => { if (current === generation) setState({ mode: "api", schedules }); })
+    .catch(error => { if (current === generation) fallBack(error); });
+  if (typeof window !== "undefined" && !listeningOnline) {
+    listeningOnline = true;
     window.addEventListener("online", () => { if (state.mode === "offline") reconnect().catch(() => {}); });
   }
 }
@@ -204,3 +212,13 @@ export async function deleteSchedule(target: HikeSchedule) {
   setState({ schedules: state.schedules.filter(schedule => schedule.scheduleId !== target.scheduleId) });
   return result;
 }
+
+/** 로그아웃하거나 다른 계정으로 바뀌면 이전 계정의 일정·기록을 비우고, 다음에 화면이 쓸 때 새 계정으로 다시 불러온다. */
+onAuthUserChange(() => {
+  generation += 1;
+  started = false;
+  loadedMonths.clear();
+  loadingMonths.clear();
+  state = { mode: "checking", schedules: [] };
+  listeners.forEach(listener => listener());
+});

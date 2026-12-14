@@ -1,5 +1,6 @@
 import { findCourse } from "../../api/hikeMock";
 import { useMemo, useState } from "react";
+import type { MapLibreMap } from "maplibre-gl";
 import { Button } from "../../components/common/Button";
 import { AppRouteLoading } from "../../components/common/AppRouteLoading";
 import { Toast } from "../../components/feedback";
@@ -9,7 +10,7 @@ import { useFinishPastHikeDay } from "../../store/hikeDayEnd";
 import { activeHikeFor } from "../../utils/activeHike";
 import { HikeEndConfirm, HikeNearbyRow, HikeProgressPanel, HikeRouteMap, HikeShareSheet, HikeSunsetNotice, SpotFilterChips, SunArc, type SpotFilter } from "../../components/hike";
 import { BottomNavigation, TopBar } from "../../components/layout";
-import { MapAction, MapRecenterCompassAction } from "../../components/map";
+import { MapAction, MapLayerAction, MapRecenterCompassAction } from "../../components/map";
 import { navigate, readHashParams } from "../../hooks/useHashRoute";
 import { useSunTimes } from "../../hooks/useSunTimes";
 import { useHikeControls } from "../HikeActivePage/useHikeControls";
@@ -48,6 +49,8 @@ export function HikeDescentPage() {
   const [dimension, setDimension] = useState<"2D" | "3D">("3D");
   const [recenterKey, setRecenterKey] = useState(0);
   const [overlay, setOverlay] = useState<"share" | "end" | null>(null);
+  // 지도 레이어(기본·위성) 버튼이 쓸 지도. 등산 중 화면과 같은 도구를 둔다.
+  const [map, setMap] = useState<MapLibreMap | null>(null);
   const routeCenter = controls.route[Math.floor(controls.route.length / 2)];
   const sun = useSunTimes(session?.currentPosition ?? routeCenter);
   if (!session && restoring) return <AppRouteLoading label="진행 중인 등산을 불러오는 중이에요" />;
@@ -61,7 +64,7 @@ export function HikeDescentPage() {
           traveledKm={controls.traveledKm ?? hike.traveledKm} spots={facilities} filter={filter}
           {...controls.tracking ? { position: session.currentPosition, traveledPath: controls.mapPath } : { currentIndex: hike.currentIndex }}
           progressMeters={controls.progressMeters} stage="descent" navigation
-          padding={MAP_PADDING} dimension={dimension} recenterKey={recenterKey} focusSpot={focusSpot} label={`${hike.courseName} 하산 경로 지도`} />
+          onMapReady={setMap} padding={MAP_PADDING} dimension={dimension} recenterKey={recenterKey} focusSpot={focusSpot} label={`${hike.courseName} 하산 경로 지도`} />
         <div className="hike-map-page__top">
           <TopBar title="하산 중" subtitle={hike.courseName} showAction={false}
             onBack={() => navigate(hikePaths.active(alertsOn))} />
@@ -70,6 +73,7 @@ export function HikeDescentPage() {
           <HikeSunsetNotice sun={sun} />
         </div>
         <div className="hike-map-page__tools">
+          <MapLayerAction map={map} />
           <MapAction iconName="3D" dimensionMode={dimension} onDimensionModeChange={setDimension}
             aria-label={dimension === "3D" ? "2D 지도로 전환" : "3D 지도로 전환"} />
           <MapAction iconName={alertsOn ? "Bell" : "BellOff"} aria-pressed={alertsOn}
