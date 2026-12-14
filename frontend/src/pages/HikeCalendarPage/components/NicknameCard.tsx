@@ -7,7 +7,8 @@ import {
 } from "../../../api/profile";
 import { Button } from "../../../components/common/Button";
 import { Icon } from "../../../components/common/Icon";
-import { logout } from "../../../api/auth";
+import { logout, withdraw } from "../../../api/auth";
+import { ConfirmOverlay } from "../../../components/hike";
 import { useAuthSession } from "../../../store/authStore";
 
 /** HIKE-01 닉네임: 산 · 코스 · 스팟 후기 작성자 이름. 기본값은 익명{userId}이고 중복은 검사하지 않는다. */
@@ -19,6 +20,7 @@ export function NicknameCard() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmingWithdraw, setConfirmingWithdraw] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,6 +47,16 @@ export function NicknameCard() {
     }
   };
 
+  const confirmWithdraw = async () => {
+    setError("");
+    try {
+      await withdraw();
+    } catch (reason) {
+      setConfirmingWithdraw(false);
+      setError(reason instanceof Error ? reason.message : "회원 탈퇴를 처리하지 못했어요.");
+    }
+  };
+
   const startEditing = () => { setMenuOpen(false); setDraft(nickname === DEFAULT_NICKNAME ? "" : nickname); };
   // 아바타: 닉네임 첫 글자 (불러오는 중이면 비워 둔다)
   const initial = loading ? "" : Array.from(nickname.trim())[0] ?? "";
@@ -63,7 +75,7 @@ export function NicknameCard() {
       {session?.user.email && <span className="hike-nickname-card__email">{session.user.email}</span>}
       {error && <span className="hike-nickname-card__error" role="alert">{error}</span>}
     </div>
-    {/* 로그아웃은 실수로 누르지 않게 ⋯ 메뉴 안에 둔다. */}
+    {/* 로그아웃 · 회원 탈퇴는 실수로 누르지 않게 ⋯ 메뉴 안에 둔다. 이름은 연필 버튼으로 바꾼다. */}
     <div className="hike-nickname-card__menu" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}
       onKeyDown={(event) => { if (event.key === "Escape") setMenuOpen(false); }}>
       <button type="button" className="hike-nickname-card__more" aria-label="계정 메뉴" aria-haspopup="menu" aria-expanded={menuOpen}
@@ -71,10 +83,14 @@ export function NicknameCard() {
         <Icon name="More" size={18} color="currentColor" />
       </button>
       {menuOpen && <div className="hike-nickname-card__popover" role="menu">
-        <button type="button" role="menuitem" disabled={loading} onClick={startEditing}>이름 바꾸기</button>
-        <button type="button" role="menuitem" className="hike-nickname-card__logout" onClick={() => void logout()}>로그아웃</button>
+        <button type="button" role="menuitem" onClick={() => void logout()}>로그아웃</button>
+        <button type="button" role="menuitem" className="hike-nickname-card__withdraw"
+          onClick={() => { setMenuOpen(false); setConfirmingWithdraw(true); }}>회원 탈퇴</button>
       </div>}
     </div>
+    {confirmingWithdraw && <ConfirmOverlay title="회원 탈퇴할까요?"
+      body="내 일정, 등산 기록, 스팟, 후기, 담은 코스가 모두 사라지고 되돌릴 수 없어요. 같은 이메일로 다시 가입할 수 있어요."
+      cancelLabel="취소" confirmLabel="탈퇴하기" onConfirm={confirmWithdraw} onCancel={() => setConfirmingWithdraw(false)} />}
   </section>;
 
   return <form className="hike-nickname-card hike-nickname-card--editing" aria-label="닉네임 수정" onSubmit={submit}
