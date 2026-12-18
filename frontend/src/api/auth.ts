@@ -7,6 +7,8 @@ import {
 } from "../store/authStore.ts";
 import { clearScheduleCache } from "../store/scheduleCache.ts";
 import { clearHikeSnapshot } from "../store/hikeSessionSnapshot.ts";
+import { discardPendingHikeActions } from "../store/hikeOfflineSync.ts";
+import { discardHikePositionQueues } from "../hooks/useHikeTracking.ts";
 
 const DEFAULT_API_BASE_URL = "http://localhost:8080";
 
@@ -75,4 +77,27 @@ export async function logout() {
     clearScheduleCache();
     clearHikeSnapshot();
   }
+}
+
+/**
+ * 회원 탈퇴. 서버는 내 일정 · 기록 · 스팟 · 후기를 삭제 표시하고 계정을 다시 로그인할 수 없게 비운다.
+ * 성공하면 이 기기의 로그인 정보와 저장본, 보내지 못한 위치 · 하산 · 종료 대기열까지 모두 지운다.
+ */
+export async function withdraw() {
+  if (!getAuthSession()) return;
+  let response: Response;
+  try {
+    response = await fetch(`${apiBaseUrl()}/api/v1/users/me`, { method: "DELETE", headers: authHeaders() });
+  } catch {
+    throw new AuthApiError(0, "서버에 연결하지 못했어요.");
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as ErrorEnvelope | null;
+    throw new AuthApiError(response.status, body?.message ?? "회원 탈퇴를 처리하지 못했어요.");
+  }
+  discardPendingHikeActions();
+  discardHikePositionQueues();
+  clearScheduleCache();
+  clearHikeSnapshot();
+  clearAuthSession();
 }

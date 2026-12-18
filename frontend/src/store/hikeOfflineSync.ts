@@ -36,6 +36,11 @@ export function pendingHikeActions(hikeRecordId?: number) {
   return hikeRecordId === undefined ? items : items.filter(item => item.hikeRecordId === hikeRecordId);
 }
 
+/** 회원 탈퇴: 보내지 못한 하산 시작·등산 종료를 버린다. 탈퇴한 계정으로는 다시 보낼 수 없기 때문이다. */
+export function discardPendingHikeActions() {
+  write([]);
+}
+
 /** 서버에 보내지 못한 동작을 쌓는다. 같은 기록의 동작은 한 항목에 합친다. */
 export function queueHikeAction(hikeRecordId: number, action: { descend: true } | { finishedAt: string }) {
   const items = read();

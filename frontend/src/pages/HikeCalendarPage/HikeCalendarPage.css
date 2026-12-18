@@ -29,7 +29,7 @@
 .hike-nickname-card__popover { position: absolute; z-index: 20; top: 40px; right: 0; display: flex; width: 140px; flex-direction: column; padding: 6px; border-radius: 12px; background: #fff; box-shadow: 0 8px 24px rgb(23 61 50 / 18%); }
 .hike-nickname-card__popover button { padding: 9px 10px; border: 0; border-radius: 8px; color: var(--af-ink); background: none; font: 500 13px/18px "Noto Sans KR", sans-serif; text-align: left; cursor: pointer; }
 .hike-nickname-card__popover button:hover:not(:disabled) { background: #eef5ef; }
-.hike-nickname-card__popover .hike-nickname-card__logout { color: #b42318; }
+.hike-nickname-card__popover .hike-nickname-card__withdraw { color: #b42318; }
 .hike-nickname-card__label { color: #617b6c; font: 500 11px/16px "Noto Sans KR", sans-serif; }
 .hike-nickname-card__edit-row { display: flex; align-items: center; gap: 8px; }
 .hike-nickname-card__input { flex: 1 1 auto; min-width: 0; height: 38px; padding: 0 12px; border: 1px solid #cfe0d3; border-radius: 10px; color: var(--af-ink); background: #fff; font: 500 15px/22px "Noto Sans KR", sans-serif; }

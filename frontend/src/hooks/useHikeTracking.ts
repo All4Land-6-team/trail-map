@@ -46,6 +46,16 @@ function queueFor(hikeRecordId: number) {
   return queue;
 }
 
+/** 회원 탈퇴: 이 기기에 남은 위치 대기열을 모두 버린다. 탈퇴한 계정으로는 다시 보낼 수 없기 때문이다. */
+export function discardHikePositionQueues() {
+  queue = null;
+  try {
+    const keys = Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index))
+      .filter((key): key is string => key?.startsWith("trail-map.hike-positions.") ?? false);
+    keys.forEach(key => window.localStorage.removeItem(key));
+  } catch { /* 저장소를 못 쓰면 메모리 큐만 비운다. */ }
+}
+
 function saveQueue(target: { hikeRecordId: number; positions: HikePosition[] }) {
   try {
     if (target.positions.length) window.localStorage.setItem(storageKey(target.hikeRecordId), JSON.stringify(target.positions));
