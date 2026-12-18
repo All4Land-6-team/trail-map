@@ -10,7 +10,7 @@ import { CourseElevationChart } from "./CourseElevationChart";
 import { useSnappingMapSheet } from "../../../hooks/useSnappingMapSheet";
 import { useMapSheetInset } from "../../../hooks/useMapSheetInset";
 import type { CourseComparisonState } from "../../../types/courseAnalysis";
-import { analysisQualityLabel, type ComparisonCourseView } from "../../../utils/courseComparison";
+import type { ComparisonCourseView } from "../../../utils/courseComparison";
 import { ComparisonAnalysisStatus } from "./ComparisonAnalysisStatus";
 
 type CourseCompareScreenProps = {
@@ -117,7 +117,6 @@ export function CourseCompareScreen({
                   <i style={{ backgroundColor: course.color }} />
                   <span className="cart-course-legend__copy">
                     <Typography variant="dataAuxiliary">{course.shortName}</Typography>
-                    <Typography variant="dataAuxiliary">{analysisQualityLabel(course.analysis)}</Typography>
                   </span>
                 </span>
               ))}
@@ -125,7 +124,7 @@ export function CourseCompareScreen({
             {analysisState.status !== 'success' && <ComparisonAnalysisStatus state={analysisState} courses={analysisCourses} onRetry={onRetry} />}
             <Typography as="h3" variant="controlLabel" className="cart-chart-title">고도 프로필</Typography>
             <CourseElevationChart series={chartSeries} />
-            {analysisState.status === 'success' && <ComparisonAnalysisStatus state={analysisState} courses={analysisCourses} onRetry={onRetry} />}
+            {analysisState.status === 'success' && <ComparisonAnalysisStatus state={analysisState} courses={analysisCourses} onRetry={onRetry} showDetails={false} />}
           </div>
         )}
       />
